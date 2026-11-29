@@ -1,6 +1,7 @@
-// Pure rules for secret-shield. Permission deny rules cover Claude's Read tool,
-// not the shell, so a `head tokens.json` once printed live tokens into a
-// transcript. These rules close that gap and scrub token shapes from tool output.
+// Pure rules for secrets. A `head tokens.json` once printed live tokens into a
+// transcript. A Read deny rule now also stops `cat` or `head` in Bash, but only
+// in a repo that sets one, and never an inline script that opens the file
+// itself. These rules cover every repo, and scrub token shapes from tool output.
 
 import { segments } from './shell'
 
@@ -46,6 +47,11 @@ const fileWord = (w: string) => w.replace(/^[A-Za-z]+:(?=[^\\/])/, '') // git sh
 // PowerShell's .NET calls: [IO.File]::ReadAllText('.env')
 const NET_READ = /::(?:ReadAll(?:Text|Lines|Bytes)|OpenText|OpenRead)\(\s*['"]([^'"]+)['"]/gi
 
+// A file name inside an inline script. It is a whole path, from its first
+// character: the `.env` of `process.env.HOME`, `cfg?.env` or `JSON.parse(x).env`
+// is a property, not a file.
+const SCRIPT_FILE = /(?<![\w./\\\-)\]?])[\w./\\-]*(?:\.env[\w.]*|\.dev\.vars[\w.]*|tokens?\.json|credentials\.json)/g
+
 export function shellRead(command: string): string | undefined {
   for (const m of command.matchAll(NET_READ)) if (isSecretFile(m[1])) return m[1]
   for (const words of segments(command)) {
@@ -74,7 +80,7 @@ export function shellRead(command: string): string | undefined {
       if (hit) return hit
     }
     if (/^(node|python3?|py|deno|bun|ruby|perl)$/.test(tool)) {
-      const hit = rest.flatMap(w => w.match(/[\w./\\-]*(\.env[\w.]*|\.dev\.vars[\w.]*|tokens?\.json|credentials\.json)/g) ?? []).find(isSecretFile)
+      const hit = rest.flatMap(w => w.match(SCRIPT_FILE) ?? []).find(isSecretFile)
       if (hit && /readFile|open\(|read_text|load_dotenv|dotenv/.test(command)) return hit
     }
   }
@@ -92,8 +98,32 @@ export function envDump(command: string): boolean {
   })
 }
 
+// The register module's .catch fallback: if a guard throws or times out, fail
+// closed when the command names anything secret-shaped, and let the rest through.
+// `process.env` and `$env:NAME` name no file and dump nothing.
+export const MENTIONS_SECRET =
+  /(?<![\w)\]?])\.env\b|\.dev\.vars|tokens?\.json|credentials|\.pem\b|\.key\b|id_(rsa|ed25519)|printenv|(?<!\$)\benv:|git\s+(add|push)/i
+
+// ── git add and git push ──────────────────────────────────────────────────────
+// `git add -A` or `git add .` stages every untracked file, a secret one that
+// .gitignore misses included. `git push` sends whatever the commits hold.
+export function gitSteps(command: string): { stagesAll: boolean; pushes: boolean } {
+  const git = segments(command).filter(w => w[0] === 'git')
+  return {
+    stagesAll: git.some(w => w[1] === 'add' && w.slice(2).some(x => x === '-A' || x === '--all' || x === '.')),
+    pushes: git.some(w => w[1] === 'push'),
+  }
+}
+
+// `git status --porcelain --untracked-files=all`: the untracked files that look like secrets.
+export const untrackedSecrets = (status: string) =>
+  status.split('\n').filter(l => l.startsWith('??')).map(l => l.slice(3).trim()).filter(isSecretFile)
+
+// `git log <range> --name-only --format=`: the files that look like secrets, each once.
+export const pushedSecrets = (log: string) => [...new Set(log.split('\n').map(l => l.trim()).filter(isSecretFile))]
+
 // ── redaction ─────────────────────────────────────────────────────────────────
-export const MARK = '[redacted by secret-shield]'
+export const MARK = '[redacted by guard]'
 // Code, not a value: `process.env.API_KEY`, `getToken()`, `os.environ[...]`. Dotted
 // parts with digits (`MTk4.Cl2F.ZnCj`) still look like a token and stay redacted.
 const CODE = /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*[([]|^[A-Za-z_$]+(?:\.[A-Za-z_$]+)+[!?]?$/
@@ -142,8 +172,8 @@ const RULES: Rule[] = [
   { re: /(?<![A-Za-z0-9+/])sk[A-Za-z0-9]{70,}(?![A-Za-z0-9+/=])/g }, // Sanity
   { re: /(?<![A-Za-z0-9])sk-(?:ant-|proj-)?[A-Za-z0-9_-]{30,}/g }, // Anthropic, OpenAI
   { re: /\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{40,})/g },
-  { re: /\bxox[abprs]-[A-Za-z0-9-]{10,}/g },
-  { re: /\bAKIA[0-9A-Z]{16}\b/g },
+  { re: /\bxox[abprs]-[A-Za-z0-9-]{10,}/g }, // Slack
+  { re: /\bAKIA[0-9A-Z]{16}\b/g }, // AWS access key id
   { re: /\beyJ[\w-]{10,}\.eyJ[\w-]{10,}\.[\w-]{10,}/g }, // JWT
   { re: /\boauth:[a-z0-9]{20,}/g }, // Twitch chat token
 ]

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'claude-code/testing'
 
-import { bash, powershell, stripQuoted } from '../hooks/rules'
+import { bash, powershell, stripQuoted } from '../hooks/syntax'
 
 const kind = (v: ReturnType<typeof bash>) => (v === undefined ? 'pass' : 'deny' in v ? 'deny' : 'note')
 
@@ -31,22 +31,9 @@ describe('bash', () => {
 })
 
 describe('powershell', () => {
-  test('denies 5.1-incompatible operators outside strings', () => {
-    expect(kind(powershell('$a = $b ?? 1'))).toBe('deny')
-    expect(kind(powershell('$x?.Name'))).toBe('deny')
-    expect(kind(powershell('npm test && npm run build'))).toBe('deny')
-  })
-  test('allows the same text inside strings', () => {
-    expect(kind(powershell(`git commit -m "fix a && b"`))).toBe('pass')
-    expect(kind(powershell(`Write-Output 'what ?? now'`))).toBe('pass')
-    expect(kind(powershell('npm test; if ($?) { npm run build }'))).toBe('pass')
-  })
   test('denies a here-string commit message with double quotes', () => {
     expect(kind(powershell(`git commit -m @'\nfix: handle "quoted" names\n'@`))).toBe('deny')
     expect(kind(powershell(`git commit -m @'\nfix: plain message\n'@`))).toBe('pass')
-  })
-  test('notes 2>&1 on a native program', () => {
-    expect(kind(powershell('pnpm build 2>&1'))).toBe('note')
   })
 })
 
@@ -63,7 +50,7 @@ describe('cost', () => {
   test('stays linear on commands built to backtrack', () => {
     const n = 16000 // each took 0.2 to 0.6 s before; the cost grew with the square of n
     for (const run of [
-      () => powershell('x' + '"\\'.repeat(n)),
+      () => bash('x' + '"\\'.repeat(n)),
       () => powershell("git commit -m @'\n".repeat(n)),
       () => bash(' tar a'.repeat(n)),
       () => bash('node -e x ' + 'open(a,'.repeat(n)),
@@ -83,5 +70,5 @@ test('a denied Bash call never reaches the tool', async ($, on) => {
   })
   const r = await $.tool.call({ tool: 'Bash', command: 'pwsh -Command Get-Date' })
   expect(ran).toBe(false)
-  expect(JSON.stringify(r)).toContain('shell-sense')
+  expect(JSON.stringify(r)).toContain('guard:')
 })

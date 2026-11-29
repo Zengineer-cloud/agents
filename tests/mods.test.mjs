@@ -22,19 +22,8 @@ test("every mod has a manifest and a hooks module that exists", () => {
   }
 });
 
-test("the shell tokenizer is the same file in every mod that holds it", () => {
-  const copies = names
-    .map((name) => join(mods, name, "hooks/shell.ts"))
-    .filter((file) => existsSync(file))
-    .map((file) => ({ file, text: readFileSync(file, "utf8").replace(/\r\n/g, "\n") }));
-  assert.ok(copies.length >= 3, "package-gate, repo-lock and secret-shield each hold a copy");
-  for (const { file, text } of copies) {
-    assert.equal(text, copies[0].text, `${file} differs from ${copies[0].file}: copy the changed one over the others`);
-  }
-});
-
 test("no hooks module names a local `h` or `next`: the engine refuses a shadowed JSX factory or continuation", () => {
-  // The register module holds the hooks; a helper module (shell.ts) may use the names.
+  // The register module holds the hooks; a rule module beside it (shell.ts) may use the names.
   for (const name of names) {
     const dir = join(mods, name, "hooks");
     for (const file of readdirSync(dir).filter((f) => /^register\.tsx?$/.test(f))) {

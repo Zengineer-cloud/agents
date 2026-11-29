@@ -1,4 +1,4 @@
-// Pure parsing for package-gate: which registry packages a command or a manifest
+// Pure parsing for the package gate: which registry packages a command or a manifest
 // edit would bring onto this machine, each with a link the user can check.
 // Restores of what a lockfile or requirements file already declares pass; new
 // names, one-off runners (npx, dlx, uvx) and global installs are asked about.
@@ -74,11 +74,7 @@ const hasFlag = (words: string[], ...flags: string[]) => words.some(w => flags.i
 
 // One segment → the packages it would fetch. `hasLocalBin(name)` says whether a
 // runner like npx would use a binary already installed in the project.
-export function fromSegment(raw: string[], hasLocalBin: (name: string) => boolean): Pkg[] {
-  let w = raw
-  while (w.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(w[0])) w = w.slice(1) // FOO=1 cmd
-  if (w[0] === 'sudo') w = w.slice(1)
-  if (!w.length) return []
+function fromSegment(w: string[], hasLocalBin: (name: string) => boolean): Pkg[] {
   const tool = w[0].toLowerCase().replace(/\.(exe|cmd)$/, '').replace(/^.*[\\/]/, '')
   const verb = (w[1] ?? '').toLowerCase()
   const rest = w.slice(2)
