@@ -9,14 +9,20 @@ const usage = (percent: number): SessionUsage => ({
   rateLimits: [],
 })
 
-const props = (isWorking = false): RenderPropsOf['AbovePrompt'] => ({
-  hasSurvey: false,
-  isWorking,
-  maxRows: 30,
-  bodyColumns: 120,
-  scroll: { offset: 0, bodyRows: 29 },
-  view: {},
-})
+// Claude Code 2.1.330 requires `isCollapsed`; older declarations do not know it.
+// Built as a value first, so the older ones do not refuse the extra prop.
+const props = (isWorking = false): RenderPropsOf['AbovePrompt'] => {
+  const band = {
+    hasSurvey: false,
+    isCollapsed: false,
+    isWorking,
+    maxRows: 30,
+    bodyColumns: 120,
+    scroll: { offset: 0, bodyRows: 29 },
+    view: {},
+  }
+  return band
+}
 
 const NOW = Date.parse('2026-10-06T10:00:00Z')
 const DOC = 'Z:/repo/.claude/handoff/2026-10-06-1000-abcdef12.md'
