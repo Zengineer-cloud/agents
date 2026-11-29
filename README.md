@@ -222,8 +222,9 @@ validation, `/factory:build` writes failing tests first and then the code,
 `/factory:ship` opens the PR, checks CI and the preview, and records lessons.
 Each acceptance criterion names the wrong build its test must reject. You
 approve the spec and production. The merge scales with risk: a low-risk PR
-may auto-merge on green checks when you say yes, medium needs one human
-review, and high needs two. It builds on this
+may auto-merge on green checks when you say yes. You merge a medium or high
+one after you read the PR, and a high one comes with the files to read first.
+It builds on this
 scaffold (AGENTS.md commands, the checks hook, the permission rules). Design,
 setup and research: [factory/README.md](factory/README.md).
 
