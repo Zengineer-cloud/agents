@@ -13,7 +13,8 @@ review it, and ship it. A person decides at every gate.
 ```
 
 Before the spec, `/factory:grill` interviews you about what you expect, one
-question at a time, and writes `expectations.md`. You may skip it.
+question at a time, and writes `expectations.md`. You may skip it, and at low
+risk it is not offered.
 
 Every stage reads and writes `specs/<slug>/` in the target repo:
 
@@ -57,7 +58,9 @@ Every stage reads and writes `specs/<slug>/` in the target repo:
   from the spec and they are locked. The builder then works each task
   red-green-refactor with its own unit tests, and runs the feature for real
   before the commit.
-- **Validation by surface.** The plan lists checks beyond the AC tests.
+- **Validation scales with risk.** At low risk the AC tests plus lint,
+  typecheck and build are enough, and the grill stage is not offered. At
+  medium and high risk the plan lists checks beyond the AC tests, by surface.
   Backend: input rejection, auth, contract, real-database integration,
   migration, timeouts, retries. Frontend: tests by role and label, one e2e
   flow in a browser, empty, loading and error states, keyboard and

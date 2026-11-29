@@ -29,8 +29,9 @@ Rules:
   Frontend: render the component or drive the page, find elements by role and
   label as a user does, and assert on what the user sees, including the
   empty, loading and error states an AC names.
-- Also write the automated checks in the plan's **Validation** list (a
-  contract test, an accessibility scan). Mark each `// V: <check>`.
+- When the plan has a **Validation** list (medium and high risk), also write
+  its automated checks (a contract test, an accessibility scan). Mark each
+  `// V: <check>`.
 - Follow the Tests section and the Language notes of AGENTS.md: they say what
   to mock, what to assert on, and which tests to leave out.
 - Write no implementation code, stubs that make tests pass, or mocks of the

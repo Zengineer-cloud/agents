@@ -216,8 +216,8 @@ Setup, the full behaviour of each, and how to work on them:
 
 `factory/` is a Claude Code plugin that takes one feature from your
 description to production: `/factory:grill` interviews you about what you
-expect, `/factory:spec` writes a testable spec with backend and frontend
-validation, `/factory:build` writes failing tests first and then the code,
+expect, `/factory:spec` writes a testable spec (with backend and frontend
+validation above low risk), `/factory:build` writes failing tests first and then the code,
 `/factory:review` runs independent reviewers and refutes weak findings, and
 `/factory:ship` opens the PR, checks CI and the preview, and records lessons.
 Each acceptance criterion names the wrong build its test must reject. You

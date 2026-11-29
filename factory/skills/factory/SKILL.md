@@ -29,6 +29,7 @@ any feature from those files alone.
 2. With an idea: say which size it is.
    - **Quick fix** (one file, obvious): skip the factory and just do it.
    - **Feature**: `/factory:grill` (the user may skip it), then `/factory:spec`.
+     At low risk (docs, copy, an isolated change) go straight to spec.
 3. With a slug: read its `status.md`, then run the skill for that stage.
    `grill` goes to grill, `spec` to spec, `approved` to build, and so on.
 

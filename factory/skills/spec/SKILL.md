@@ -19,7 +19,8 @@ right thing. Code waits until the user approves it.
    a broad search to an Explore subagent; keep only its conclusions.
 3. **Interview.** If `expectations.md` exists (from `/factory:grill`), it
    holds the user's answers: ask only about its Open list. If not, and the
-   request leaves much open, offer `/factory:grill` first. Otherwise ask the
+   request leaves much open and is not low risk, offer `/factory:grill`
+   first. Otherwise ask the
    questions that change what gets built: who uses it, inputs and outputs,
    edge cases, failure behavior, limits, non-goals, how it ships. Ask in one
    grouped message (AskUserQuestion when choices are clear). Skip what the
@@ -39,10 +40,11 @@ right thing. Code waits until the user approves it.
    of `expectations.md` must land in a goal, AC, constraint or non-goal.
 5. **Write plan.md.** Design, interfaces and data shapes, files, the test
    strategy table (every AC maps to a test or a named manual step, at the
-   lowest level that proves it), the Validation list for each surface the
-   feature touches (backend, frontend), risks and rollback, and the deploy
-   lines (preview, production, smoke check). Decide here; do not leave design
-   to the build.
+   lowest level that proves it), risks and rollback, and the deploy lines
+   (preview, production, smoke check). At medium and high risk, add the
+   Validation list for each surface the feature touches (backend, frontend).
+   At low risk leave it out: the AC tests plus lint, typecheck and build are
+   enough. Decide here; do not leave design to the build.
 6. **Write tasks.md.** Ordered, one commit each, AC ids on each task. T-1 is
    always "failing acceptance tests". Mark [P] only when a task shares no files
    and no results with other open tasks.
