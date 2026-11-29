@@ -1,6 +1,6 @@
 import type { EngineInterface, Register } from 'claude-code'
 
-import { MARK, addsMark, envDump, isSecretFile, redact, shellRead } from './rules'
+import { MARK, MENTIONS_SECRET, addsMark, envDump, isSecretFile, redact, shellRead } from './rules'
 import { segments } from './shell'
 
 const READ_DENY = (file: string) =>
@@ -75,9 +75,8 @@ async function shellGuard($: EngineInterface, command: string): Promise<string |
   return gitGuard($, command)
 }
 
-// If a guard throws or times out, the engine would skip it and run the call.
-// Fail closed when the command names anything secret-shaped; let the rest through.
-const MENTIONS_SECRET = /\.env\b|\.dev\.vars|tokens?\.json|credentials|\.pem\b|\.key\b|id_(rsa|ed25519)|printenv|env:|git\s+(add|push)/i
+// If a guard throws or times out, the engine would skip it and run the call:
+// MENTIONS_SECRET says when to fail closed instead.
 const FAILED = 'secret-shield could not check this command, so it did not run. Run a narrower command, or ask the user.'
 const UNSCANNED = 'secret-shield could not scan this tool output for secrets, so it hid all of it. Rerun with less output (head, a filter, a smaller file).'
 

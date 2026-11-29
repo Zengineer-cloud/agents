@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'claude-code/testing'
 
-import { MARK, addsMark, envDump, isSecretFile, redact, shellRead } from '../hooks/rules'
+import { MARK, MENTIONS_SECRET, addsMark, envDump, isSecretFile, redact, shellRead } from '../hooks/rules'
 
 // Values are built at run time so no secret-looking literal sits in the repo.
 const filler = (seed: string, n: number) => seed.repeat(Math.ceil(n / seed.length)).slice(0, n)
@@ -51,6 +51,32 @@ describe('shell reads', () => {
       'cat ${HOME}/.env',
     ])
       expect(shellRead(command)).toBeTruthy()
+  })
+  test('a property named env is not a .env file', () => {
+    for (const command of [
+      // The command that was denied: `.env` read off the parsed settings object.
+      `node -e "console.log(JSON.parse(require('fs').readFileSync(process.env.USERPROFILE+'/.claude/settings.json','utf8')).env)"`,
+      `node -e "console.log(require('fs').readFileSync(process.env.USERPROFILE + '/notes.txt', 'utf8'))"`,
+      `node -e "const all = process.env; require('fs').readFileSync('notes.txt')"`,
+      `node -e "console.log(import.meta.env.MODE, cfg?.env, list[0].env, require('fs').readFileSync('a.txt','utf8'))"`,
+      `python -c "import os; print(open(os.environ['HOME'] + '/notes.txt').read())"`,
+      'Get-Content "$env:USERPROFILE\\notes.txt"',
+      'cat $env:TEMP/notes.txt',
+    ])
+      expect(shellRead(command)).toBeUndefined()
+  })
+  test('a real read beside a property named env is still caught', () => {
+    expect(shellRead(`node -e "console.log(process.env.HOME, require('fs').readFileSync('.env','utf8'))"`)).toBe('.env')
+    expect(shellRead('node -e "require(\'fs\').readFileSync(`${process.env.HOME}/.env.local`)"')).toBe('/.env.local')
+    expect(shellRead('cat .env')).toBe('.env')
+    expect(shellRead('type .env')).toBe('.env')
+    expect(shellRead('Get-Content .env.local')).toBe('.env.local')
+  })
+  test('the fail-closed fallback does not read a property named env as a secret', () => {
+    for (const command of ['node -e "console.log(process.env.USERPROFILE)"', 'node -p process.env', 'echo import.meta.env.MODE', 'Write-Output $env:USERPROFILE'])
+      expect(MENTIONS_SECRET.test(command)).toBe(false)
+    for (const command of ['cat .env', 'Get-Content .env.local', 'type config/.env', 'Get-ChildItem Env:', 'printenv'])
+      expect(MENTIONS_SECRET.test(command)).toBe(true)
   })
   test('heredoc bodies are data', () => {
     expect(shellRead("cat > notes.md <<'EOF'\ncat .env is blocked here\nEOF")).toBeUndefined()

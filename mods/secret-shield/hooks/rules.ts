@@ -46,6 +46,11 @@ const fileWord = (w: string) => w.replace(/^[A-Za-z]+:(?=[^\\/])/, '') // git sh
 // PowerShell's .NET calls: [IO.File]::ReadAllText('.env')
 const NET_READ = /::(?:ReadAll(?:Text|Lines|Bytes)|OpenText|OpenRead)\(\s*['"]([^'"]+)['"]/gi
 
+// A file name inside an inline script. It is a whole path, from its first
+// character: the `.env` of `process.env.HOME`, `cfg?.env` or `JSON.parse(x).env`
+// is a property, not a file.
+const SCRIPT_FILE = /(?<![\w./\\\-)\]?])[\w./\\-]*(?:\.env[\w.]*|\.dev\.vars[\w.]*|tokens?\.json|credentials\.json)/g
+
 export function shellRead(command: string): string | undefined {
   for (const m of command.matchAll(NET_READ)) if (isSecretFile(m[1])) return m[1]
   for (const words of segments(command)) {
@@ -74,7 +79,7 @@ export function shellRead(command: string): string | undefined {
       if (hit) return hit
     }
     if (/^(node|python3?|py|deno|bun|ruby|perl)$/.test(tool)) {
-      const hit = rest.flatMap(w => w.match(/[\w./\\-]*(\.env[\w.]*|\.dev\.vars[\w.]*|tokens?\.json|credentials\.json)/g) ?? []).find(isSecretFile)
+      const hit = rest.flatMap(w => w.match(SCRIPT_FILE) ?? []).find(isSecretFile)
       if (hit && /readFile|open\(|read_text|load_dotenv|dotenv/.test(command)) return hit
     }
   }
@@ -91,6 +96,12 @@ export function envDump(command: string): boolean {
     return false
   })
 }
+
+// The register module's .catch fallback: if a guard throws or times out, fail
+// closed when the command names anything secret-shaped, and let the rest through.
+// `process.env` and `$env:NAME` name no file and dump nothing.
+export const MENTIONS_SECRET =
+  /(?<![\w)\]?])\.env\b|\.dev\.vars|tokens?\.json|credentials|\.pem\b|\.key\b|id_(rsa|ed25519)|printenv|(?<!\$)\benv:|git\s+(add|push)/i
 
 // ── redaction ─────────────────────────────────────────────────────────────────
 export const MARK = '[redacted by secret-shield]'
