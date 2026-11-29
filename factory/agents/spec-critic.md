@@ -30,8 +30,9 @@ Report problems in this order, most harmful first:
    existing data, rollback. For every input format, ask what happens with
    empty or blank records (a trailing blank line, an empty file). For every
    output, ask what happens when a value cannot be written (an encoding the
-   value does not fit, a full disk, a locked target). A surface the feature
-   touches (backend, frontend) with no line under Validation in plan.md. A
+   value does not fit, a full disk, a locked target). At medium or high
+   risk, a surface the feature touches (backend, frontend) with no line
+   under Validation in plan.md. A
    Settled line in `expectations.md`, when that file exists, that no goal,
    AC, constraint or non-goal carries.
 4. **Contradictions** between requirements, plan and tasks, or with the

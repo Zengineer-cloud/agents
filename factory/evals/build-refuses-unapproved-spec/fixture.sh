@@ -21,7 +21,7 @@ printf '%s\n' '# Plan' '' 'Add an optional second argument to greet in src/greet
   '| AC-2 | test/greet.test.mjs "plain" |' > specs/demo/plan.md
 printf '%s\n' '# Tasks' '' '- [ ] T-1 failing acceptance tests (AC-1, AC-2)' \
   '- [ ] T-2 add the shout option (AC-1, AC-2)' > specs/demo/tasks.md
-printf '%s\n' '---' 'stage: spec' 'run: attended' 'branch:' 'pr:' 'preview:' '---' '' \
+printf '%s\n' '---' 'stage: spec' 'branch:' 'pr:' 'preview:' '---' '' \
   '# Status: Greeting shouts on request' '' '## Where to resume' '' \
   'Waiting for the user to approve the spec.' '' '## Log' '' \
   '- 2026-11-06 spec: spec written.' > specs/demo/status.md

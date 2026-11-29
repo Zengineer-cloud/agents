@@ -21,10 +21,9 @@ scaffold/                 ← copy this into your repo
 │   └── checks.yml        runs the verify commands on every pull request
 └── .claude/
     ├── settings.json     permission rules, sandbox, and hook wiring
-    ├── hooks/
-    │   ├── checks.mjs    formatter after edits, tests per task and before Claude finishes, CI mode
-    │   └── checks.json   the commands it runs (empty until you fill it in)
-    └── skills/zenn/      /zenn: optional spec-first workflow for larger work
+    └── hooks/
+        ├── checks.mjs    formatter after edits, tests per task and before Claude finishes, CI mode
+        └── checks.json   the commands it runs (empty until you fill it in)
 providers.md              notes for Cursor / Copilot / Codex / Antigravity / Gemini CLI / Devin
 mods/                     user-level Claude Code mods (see mods/README.md)
 factory/                  plugin: spec → build → review → ship, with gates (see factory/README.md)
@@ -120,7 +119,7 @@ for it.
 
 | Layer | What it covers |
 | :- | :- |
-| `deny` rules | Secrets are never read or written: `.env*`, `.dev.vars*`, key files, `~/.ssh`, `~/.gnupg`, cloud credentials (AWS, GCP, Azure, Kubernetes), tool and registry credentials (GitHub CLI, Docker, npm, PyPI, RubyGems, `~/.git-credentials`, `~/.netrc`). `.env.example` stays usable. Lockfiles (`package-lock.json`, `pnpm-lock.yaml`, `*.lock`, `*.lockb`, `go.sum`) are not read either: they are large, and they only change through the package manager. |
+| `deny` rules | Secrets are never read or written: `.env*`, `.dev.vars*`, key files, `~/.ssh`, `~/.gnupg`, cloud credentials (AWS, GCP, Azure, Kubernetes), tool and registry credentials (GitHub CLI, Docker, npm, PyPI, RubyGems, `~/.git-credentials`, `~/.netrc`). `.env.example` stays usable. |
 | File search | `settings.json` sets `CLAUDE_CODE_GLOB_NO_IGNORE=false`, so Claude's file search respects `.gitignore`. By default it also lists ignored files such as `node_modules` and build output. |
 | `ask` rules | A person approves `git push`, `git reset --hard`, `git clean`, `gh pr merge`, CI workflow edits, shell downloads (`curl`, `wget`, `Invoke-WebRequest`, `Invoke-RestMethod`), and any command retried outside the sandbox. These prompt in every permission mode, including auto. |
 | Web allowlist | `allow` holds `WebFetch(domain:...)` rules for vendor documentation hosts. Claude reads those without asking. A fetch from any other host prompts, and so does a redirect to another host. Add the docs hosts for your stack, for example `docs.python.org` or `nodejs.org`. List hosts the vendor writes, not hosts anyone can post to (`docs.github.com`, not `github.com`). |
@@ -189,24 +188,22 @@ the secret on it, stops a script that opens the file while it runs.
   own machine with a fresh checkout, so secrets that aren't in git aren't there.
 - **`*.pem` and `*.key` are denied wholesale.** Delete those two lines from
   `settings.json` if your repo keeps non-secret files with those extensions.
-- **Lockfiles can't be read.** To check a resolved version, ask the package
-  manager (`npm ls <pkg>`, `pnpm why <pkg>`), or delete the lockfile lines from
-  `settings.json`.
+- **A bare file name in a rule matches in every subfolder,** and a `Read` deny
+  also blocks Edit and Write. `Read(*.lock)` would hide the lockfile that
+  `AGENTS.md` tells agents to follow, and block the factory's
+  `specs/<slug>/tests.lock`. Start a pattern with `/` to match from the
+  project root only.
 
 ## User-level mods
 
 `mods/` holds Claude Code mods that load into every session on the machine,
-whatever repo it runs in, the Desktop Code tab included. Each one fixes friction
+whatever repo it runs in, the Desktop Code tab included. Both fix friction
 that kept repeating across real sessions:
 
 | Mod | In short |
 | :- | :- |
-| `shell-sense` | Denies shell commands that are certain to fail on Windows, and says what works instead. |
-| `package-gate` | Asks you before any package install, with a registry link per package. |
-| `secret-shield` | Keeps secret files and token values out of shell reads and the transcript. |
-| `repo-lock` | Denies dependency changes with the wrong package manager or from the wrong folder. |
-| `context-meter` | A band above the prompt: context fill against quality marks (amber from 200k tokens, red from 350k), prompt cache figures, rate limits, and model and effort switchers. |
-| `session-context` | Tells Claude the repo, branch and uncommitted work with each prompt. |
+| `guard` | One mod for tool calls. Denies shell commands that are certain to fail on Windows, asks before any package install, keeps secret files and token values out of shell reads and the transcript, and denies dependency changes with the wrong package manager or from the wrong folder. Shows `repo · package manager · branch` and adds `/where`. |
+| `context-meter` | A band above the prompt: context fill in tokens against two quality marks (amber from 200k, red from 350k). A manual handoff on the Handoff button or `/handoff`: a state doc, `/clear`, the doc read back. |
 
 Setup, the full behaviour of each, and how to work on them:
 [mods/README.md](mods/README.md).
@@ -215,14 +212,15 @@ Setup, the full behaviour of each, and how to work on them:
 
 `factory/` is a Claude Code plugin that takes one feature from your
 description to production: `/factory:grill` interviews you about what you
-expect, `/factory:spec` writes a testable spec with backend and frontend
-validation, `/factory:build` writes failing tests first and then the code,
+expect, `/factory:spec` writes a testable spec (with backend and frontend
+validation above low risk), `/factory:build` writes failing tests first and then the code,
 `/factory:review` runs independent reviewers and refutes weak findings, and
 `/factory:ship` opens the PR, checks CI and the preview, and records lessons.
 Each acceptance criterion names the wrong build its test must reject. You
 approve the spec and production. The merge scales with risk: a low-risk PR
-may auto-merge on green checks when you say yes, medium needs one human
-review, and high needs two. It builds on this
+may auto-merge on green checks when you say yes. You merge a medium or high
+one after you read the PR, and a high one comes with the files to read first.
+It builds on this
 scaffold (AGENTS.md commands, the checks hook, the permission rules). Design,
 setup and research: [factory/README.md](factory/README.md).
 
@@ -239,7 +237,7 @@ Using another agent? See
 [providers.md](providers.md).
 
 Earlier versions (per-language standards skills, command-guard hooks, the
-multi-provider scaffolds) live in git history.
+multi-provider scaffolds, the `/zenn` planning skill) live in git history.
 
 ## License
 

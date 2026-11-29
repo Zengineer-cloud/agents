@@ -29,21 +29,17 @@ Rules:
   Frontend: render the component or drive the page, find elements by role and
   label as a user does, and assert on what the user sees, including the
   empty, loading and error states an AC names.
-- Also write the automated checks in the plan's **Validation** list (a
-  contract test, an accessibility scan). Mark each `// V: <check>`.
+- When the plan has a **Validation** list (medium and high risk), also write
+  its automated checks (a contract test, an accessibility scan). Mark each
+  `// V: <check>`.
+- Follow the Tests section and the Language notes of AGENTS.md: they say what
+  to mock, what to assert on, and which tests to leave out.
 - Write no implementation code, stubs that make tests pass, or mocks of the
-  unit under test. Mock only true externals (network, clock, third-party APIs).
-- One behavior per test. Assert on the result or the state the AC names, not
-  on calls to a mock, and write the expected value out as a literal: a test
-  that computes it the way the code will proves nothing.
-- Write only tests that can fail. No tests for getters, constants, or what the
-  compiler or framework already guarantees, and no snapshot of large output
-  unless an AC fixes that exact output. A few sharp tests per AC beat many
-  shallow ones.
+  unit under test.
+- One behavior per test, with the expected value written out as a literal.
+  No snapshot of large output unless an AC fixes that exact output.
 - Wait on a condition, never on a fixed sleep. Tests must give the same result
   on every run.
-- Use the test idioms of the framework version the repo pins and of the
-  "Language notes" in AGENTS.md, not older ones you remember.
 - Run the tests with the repository's test command (from AGENTS.md). Each new
   test must fail, and fail for the right reason: a missing function or wrong
   result, not a syntax error, import typo or broken fixture. Fix your own test

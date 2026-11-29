@@ -42,7 +42,9 @@ const SCOPE = `
 The change under review is \`git diff ${base}...HEAD\` plus any uncommitted work
 (\`git diff\`). The spec is in \`${spec}/\`: requirements.md (acceptance criteria
 AC-n), plan.md, tasks.md. Read the surrounding code a changed line depends on
-before you judge it. If REVIEW.md exists at the repository root, follow it: a
+before you judge it. The Conventions, Tests and Language notes sections of
+AGENTS.md at the repository root are the rules the code and its tests must
+follow. If REVIEW.md exists at the repository root, follow it: a
 finding on its "Do not report" list is refuted, its "Always check" items are
 part of your lens, and only what it calls Important can be blocker or major.`
 
@@ -70,23 +72,19 @@ attack path through the changed code.`,
   {
     key: 'tests',
     prompt: `Lens: test integrity. Check that each AC has a test that asserts the stated
-behavior. Report tests that are skipped, deleted, weakened, assert nothing,
-mock the unit under test, assert only on calls to mocks, compute their expected
-value the way the code does, wait on a fixed sleep, or were edited to match the
-implementation instead of the spec. Report production code that special-cases
+behavior. Report tests that are skipped, deleted, weakened, wait on a fixed
+sleep, were edited to match the implementation instead of the spec, or break
+the Tests section of AGENTS.md. Report production code that special-cases
 tests. Do not ask for more tests of cases that cannot happen.`,
   },
   {
     key: 'simplicity',
     prompt: `Lens: simplicity and fit. Report code that duplicates an existing helper,
-adds an abstraction with one caller, ignores a convention in AGENTS.md or the
-surrounding code, or leaves dead code, debug output or TODOs behind. Report
-filler: handling for cases that cannot happen, options or fallbacks no AC asks
-for, comments that narrate the change, and idioms older than the toolchain the
-repo pins (see "Language notes" in AGENTS.md). Severity is at most "minor",
-except "major" for a silenced checker (any, type: ignore, @ts-ignore,
-@SuppressWarnings, lint-disable) or a failure hidden by a broad catch or a
-default that looks like success.`,
+breaks a rule in the Conventions or Language notes sections of AGENTS.md,
+ignores a convention of the surrounding code, handles a case that cannot
+happen, or leaves dead code, debug output or TODOs behind. Severity is at most
+"minor", except "major" for a silenced checker or a hidden failure, as
+Conventions defines them.`,
   },
 ]
 

@@ -26,7 +26,9 @@
 
 ## Validation
 
-<!-- Checks beyond the AC tests. Keep one line per check that fits a surface
+<!-- Medium and high risk only. At low risk delete this section: the AC tests
+     plus lint, typecheck and build are enough.
+     Checks beyond the AC tests. Keep one line per check that fits a surface
      this feature touches, with its command, test or manual step. Delete the
      rest. Use the tools the repo already has. -->
 
@@ -41,7 +43,6 @@
   accessibility scan; it holds at a narrow and a wide viewport; the browser
   console stays free of errors -->
 - **Both**: <!-- lint, typecheck and build stay clean, with no new warnings -->
-
 
 ## Risks and rollback
 

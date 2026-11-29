@@ -13,7 +13,8 @@ review it, and ship it. A person decides at every gate.
 ```
 
 Before the spec, `/factory:grill` interviews you about what you expect, one
-question at a time, and writes `expectations.md`. You may skip it.
+question at a time, and writes `expectations.md`. You may skip it, and at low
+risk it is not offered.
 
 Every stage reads and writes `specs/<slug>/` in the target repo:
 
@@ -26,7 +27,7 @@ Every stage reads and writes `specs/<slug>/` in the target repo:
 | `status.md` | every stage | `stage:`, branch, PR, preview, decisions, log, lessons |
 
 `status.md` is the handoff: a fresh session reads it and continues. The
-`session-context` mod already shows the newest one at session start.
+`guard` mod already shows the newest one on the first prompt of a session.
 
 ## What is in the plugin
 
@@ -42,8 +43,8 @@ Every stage reads and writes `specs/<slug>/` in the target repo:
 | `test-author` | agent | writes the failing acceptance tests from the ACs only |
 | `verifier` | agent | read-only: runs the checks, maps each AC to evidence, finds weakened tests |
 | `factory-review` | workflow | five read-only review lenses, then one skeptic per finding, which marks its verdict ran, traced or argued |
-| `test-lock` | hook | asks the user before an edit to a locked acceptance test (`specs/<slug>/tests.lock`) during build, review and ship; denies it in an unattended run |
-| `evals/` | plugin evals | cases that check the stage skills behave: quick fixes skip the factory, grill asks one question at a time, spec stops at the gate, build refuses an unapproved spec, an unattended run prints its launch lines and refuses a spec that is not approved |
+| `test-lock` | hook | asks the user before an edit to a locked acceptance test (`specs/<slug>/tests.lock`) during build, review and ship |
+| `evals/` | plugin evals | cases that check the stage skills behave: quick fixes skip the factory, grill asks one question at a time, spec stops at the gate, build refuses an unapproved spec |
 
 ## Design choices
 
@@ -57,7 +58,9 @@ Every stage reads and writes `specs/<slug>/` in the target repo:
   from the spec and they are locked. The builder then works each task
   red-green-refactor with its own unit tests, and runs the feature for real
   before the commit.
-- **Validation by surface.** The plan lists checks beyond the AC tests.
+- **Validation scales with risk.** At low risk the AC tests plus lint,
+  typecheck and build are enough, and the grill stage is not offered. At
+  medium and high risk the plan lists checks beyond the AC tests, by surface.
   Backend: input rejection, auth, contract, real-database integration,
   migration, timeouts, retries. Frontend: tests by role and label, one e2e
   flow in a browser, empty, loading and error states, keyboard and
@@ -77,37 +80,18 @@ Every stage reads and writes `specs/<slug>/` in the target repo:
   rules and the user-level mods.
 - **Review scales to risk.** Each spec states low, medium or high risk. Low
   gets `/code-review medium`; medium and high get the review workflow; high
-  also gets `/security-review` and a list of files for a person to read.
+  also gets `/security-review` and a list of files for the user to read.
   Risk also sets the merge: a low-risk PR may auto-merge on green checks when
-  the user says yes, medium needs one human review, and high needs two.
+  the user says yes. The user merges a medium or high one after reading the
+  PR. No second reviewer is asked for: the factory fits one developer.
   The target repo's `REVIEW.md` sets what every review reports and skips.
-- **Unattended runs are opt-in.** After spec approval, `/factory` can print a
-  `/goal` line (in session, auto mode) or a headless `claude -p` command with
-  a cost cap. Build and review then run without questions. Anything that
-  would need a person parks the run. It ends at a reviewed local branch, and
-  ship stays attended.
-  WARNING: on native Windows an unattended run has no OS sandbox, because the
-  sandbox supports only macOS, Linux and WSL2. The permission rules and auto
-  mode are then the only limits. Use WSL2, a dev container, or a cloud
-  session for a run you do not watch.
-- **A cloud session is the safest place for a long run.** It gets its own
-  machine and a fresh checkout, so `.env`, SSH keys and tokens that are not in
-  git are not there, even for hooks and MCP servers outside the sandbox. It
-  keeps running when the laptop closes. Before the first run, set up the
-  environment at claude.ai/code: network access (package registries and
-  GitHub by default), network secrets for API keys (the proxy adds them, the
-  model never sees them), and a setup script. A `SessionStart` hook in the
-  repo's `.claude/settings.json` also runs there. What leaves the machine
-  stays: the repo's deny and ask rules come with the checkout, and the branch
-  reaches you only when it is pushed. Check that the factory plugin loads in
-  that session before you rely on it.
-- **Guard against filler and empty tests.** The test-author writes only tests
-  that can fail, with literal expected values and no assertions on mocks. The
-  verifier rejects such tests as evidence and flags silenced checkers. The
-  review's test and simplicity lenses report hidden failures, unrequested
-  options, and idioms older than the toolchain the repo pins. The rules
-  themselves live in the target repo's AGENTS.md (Conventions, Tests,
-  Language notes), so every agent reads the same ones.
+- **One set of rules.** The rules against filler, hidden failures, silenced
+  checkers and tests that prove nothing live in the target repo's AGENTS.md
+  (Conventions, Tests, Language notes). The builder, the test-author, the
+  verifier and the review lenses point there and add only what their role
+  needs. `REVIEW.md` repeats the ones a review must apply, because the
+  managed Code Review's docs name `CLAUDE.md` and `REVIEW.md`, not
+  `AGENTS.md`.
 
 ## Requirements in the target repo
 
@@ -153,6 +137,5 @@ claude plugin eval . --scaffold --runs 3 --max-cost-usd 5
 
 When a factory run goes wrong in a real repo, add a case for it here.
 
-The `scaffold/skills/zenn` skill is the light version of the spec stage, for
-repos without this plugin. The research behind the design, and the Claude
-Code features still to adopt, are in `docs/research.md`.
+The research behind the design, and the Claude Code features still to adopt,
+are in `docs/research.md`.

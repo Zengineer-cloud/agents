@@ -36,8 +36,9 @@ A person decides the merge and approves production.
    - **low** (docs, copy, an isolated change): offer GitHub auto-merge, which
      merges once the required checks pass. Run `gh pr merge --auto --squash`
      only when the user says yes in this chat.
-   - **medium**: one person reviews the PR, then the user merges.
-   - **high**: two people review the PR, then the user merges.
+   - **medium**: the user reads the PR, then merges it.
+   - **high**: list the files the user should read first, then the user
+     merges it.
    Otherwise do not run `gh pr merge`.
 7. **Production.** After the merge, if production does not deploy from the
    main branch on its own, show the exact production command and run it only

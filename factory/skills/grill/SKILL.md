@@ -82,4 +82,3 @@ Skip a branch the feature does not have.
 - About every ten questions, say what is left and let the user stop. What
   stays unanswered goes under Open; the spec stage must close it.
 - No requirements, plan, code, tests or branch in this stage.
-- Never run this stage in an unattended run: it needs the user.
