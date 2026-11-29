@@ -103,10 +103,9 @@
 
 ## Planning
 
-For work that spans several files or sessions, write a short spec first in
-`specs/<slug>.md` (intent, approach, tasks) and get it approved before
-implementing. Keep it current as the work changes. Small fixes and questions
-don't need one.
+For work that spans several files, write a short spec in `specs/` and get it
+approved before you implement. Where the factory plugin is loaded, use
+`/factory`.
 
 ## Code Review Rules
 

@@ -153,6 +153,5 @@ claude plugin eval . --scaffold --runs 3 --max-cost-usd 5
 
 When a factory run goes wrong in a real repo, add a case for it here.
 
-The `scaffold/skills/zenn` skill is the light version of the spec stage, for
-repos without this plugin. The research behind the design, and the Claude
-Code features still to adopt, are in `docs/research.md`.
+The research behind the design, and the Claude Code features still to adopt,
+are in `docs/research.md`.

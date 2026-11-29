@@ -21,10 +21,9 @@ scaffold/                 ← copy this into your repo
 │   └── checks.yml        runs the verify commands on every pull request
 └── .claude/
     ├── settings.json     permission rules, sandbox, and hook wiring
-    ├── hooks/
-    │   ├── checks.mjs    formatter after edits, tests per task and before Claude finishes, CI mode
-    │   └── checks.json   the commands it runs (empty until you fill it in)
-    └── skills/zenn/      /zenn: optional spec-first workflow for larger work
+    └── hooks/
+        ├── checks.mjs    formatter after edits, tests per task and before Claude finishes, CI mode
+        └── checks.json   the commands it runs (empty until you fill it in)
 providers.md              notes for Cursor / Copilot / Codex / Antigravity / Gemini CLI / Devin
 mods/                     user-level Claude Code mods (see mods/README.md)
 factory/                  plugin: spec → build → review → ship, with gates (see factory/README.md)
@@ -239,7 +238,7 @@ Using another agent? See
 [providers.md](providers.md).
 
 Earlier versions (per-language standards skills, command-guard hooks, the
-multi-provider scaffolds) live in git history.
+multi-provider scaffolds, the `/zenn` planning skill) live in git history.
 
 ## License
 

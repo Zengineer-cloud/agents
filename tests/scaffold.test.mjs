@@ -180,6 +180,6 @@ test("every Bash command rule has a PowerShell twin", () => {
 test("files stay within their size limits", () => {
   assert.ok(lines("AGENTS.md") <= 150, "AGENTS.md is at most 150 lines");
   assert.ok(lines("CLAUDE.md") <= 50, "CLAUDE.md is at most 50 lines");
-  for (const f of walk(join(scaffold, ".claude/skills")).filter((f) => f.endsWith("SKILL.md")))
+  for (const f of walk(scaffold).filter((f) => f.endsWith("SKILL.md")))
     assert.ok(readFileSync(f, "utf8").trimEnd().split("\n").length <= 90, `${f} is at most 90 lines`);
 });

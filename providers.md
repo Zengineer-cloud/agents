@@ -20,9 +20,9 @@ VS Code, Antigravity, Devin, Zed, Warp, and most others.
 - "Supports AGENTS.md" varies: nested-file handling, layering, and caps differ
   per tool. Don't assume uniform behavior.
 - **Skills have a shared path too.** Codex, Antigravity and Gemini CLI read
-  `.agents/skills/<name>/SKILL.md`. Claude Code reads `.claude/skills/`. To
-  share the scaffold's skill, copy `.claude/skills/zenn` to
-  `.agents/skills/zenn`. Only `name` and `description` are portable frontmatter.
+  `.agents/skills/<name>/SKILL.md`. Claude Code reads `.claude/skills/`. The
+  scaffold ships no skill. To share one of your own, keep a copy in both
+  folders. Only `name` and `description` are portable frontmatter.
 
 ## Cursor
 
