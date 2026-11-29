@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'claude-code/testing'
 
-import { ancestors, join, pmCalls, verdict } from '../hooks/rules'
+import { ancestors, join, pmCalls, verdict } from '../hooks/repo'
 
 const first = (command: string) => pmCalls(command).calls[0]
 
@@ -80,6 +80,6 @@ test('the status line runs git only when the folder, branch or lockfile can have
   await $.tool.call({ tool: 'Bash', command: 'cd /z/r && npm run build' })
   expect(gitRuns.length).toBe(settled)
   await $.tool.call({ tool: 'Bash', command: 'git switch main' })
-  await $.tool.call({ tool: 'Bash', command: 'cd /z/r && pnpm add zod' })
+  await $.tool.call({ tool: 'Bash', command: 'cd /z/r && pnpm install' })
   expect(gitRuns.length).toBe(settled + 2)
 })

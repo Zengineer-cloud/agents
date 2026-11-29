@@ -1,6 +1,4 @@
-// The shell tokenizer package-gate, repo-lock and secret-shield share. Each mod is
-// its own plugin folder, so each holds a copy of this file: change one, then copy
-// it to the other two. tests/mods.test.mjs fails while the copies differ.
+// The shell tokenizer the package, repo and secret rules share.
 //
 // Splits a shell command into segments (at && || ; | & ( ) $( ` and newlines
 // outside quotes) of whitespace-separated words with their quotes removed, and

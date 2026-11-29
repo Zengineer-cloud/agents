@@ -1,6 +1,7 @@
-// Pure rules for secret-shield. Permission deny rules cover Claude's Read tool,
-// not the shell, so a `head tokens.json` once printed live tokens into a
-// transcript. These rules close that gap and scrub token shapes from tool output.
+// Pure rules for secrets. A `head tokens.json` once printed live tokens into a
+// transcript. A Read deny rule now also stops `cat` or `head` in Bash, but only
+// in a repo that sets one, and never an inline script that opens the file
+// itself. These rules cover every repo, and scrub token shapes from tool output.
 
 import { segments } from './shell'
 
@@ -104,7 +105,7 @@ export const MENTIONS_SECRET =
   /(?<![\w)\]?])\.env\b|\.dev\.vars|tokens?\.json|credentials|\.pem\b|\.key\b|id_(rsa|ed25519)|printenv|(?<!\$)\benv:/i
 
 // ── redaction ─────────────────────────────────────────────────────────────────
-export const MARK = '[redacted by secret-shield]'
+export const MARK = '[redacted by guard]'
 // Code, not a value: `process.env.API_KEY`, `getToken()`, `os.environ[...]`. Dotted
 // parts with digits (`MTk4.Cl2F.ZnCj`) still look like a token and stay redacted.
 const CODE = /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*[([]|^[A-Za-z_$]+(?:\.[A-Za-z_$]+)+[!?]?$/

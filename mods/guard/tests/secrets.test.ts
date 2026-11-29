@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'claude-code/testing'
 
-import { MARK, MENTIONS_SECRET, addsMark, envDump, isSecretFile, redact, shellRead } from '../hooks/rules'
+import { MARK, MENTIONS_SECRET, addsMark, envDump, isSecretFile, redact, shellRead } from '../hooks/secrets'
 
 // Values are built at run time so no secret-looking literal sits in the repo.
 const filler = (seed: string, n: number) => seed.repeat(Math.ceil(n / seed.length)).slice(0, n)
@@ -99,7 +99,7 @@ describe('redaction', () => {
     const v = filler('Q9w8E7r6T5', 32)
     const r = redact(`TURNSTILE_SECRET_KEY=${v}\nPUBLIC_SITE_URL=https://example.com`)
     expect(r.count).toBe(1)
-    expect(r.text).toContain('TURNSTILE_SECRET_KEY=[redacted by secret-shield]')
+    expect(r.text).toContain('TURNSTILE_SECRET_KEY=[redacted by guard]')
     expect(r.text).not.toContain(v)
   })
   test('JSON and XML token fields', () => {
@@ -238,5 +238,5 @@ test('an Edit that writes the marker never reaches the tool', async ($, on) => {
   })
   const r = await $.tool.call({ tool: 'Edit', file_path: 'src/config.ts', old_string: 'apiKey: x', new_string: `apiKey: ${MARK}` })
   expect(ran).toBe(false)
-  expect(JSON.stringify(r)).toContain('secret-shield')
+  expect(JSON.stringify(r)).toContain('guard:')
 })

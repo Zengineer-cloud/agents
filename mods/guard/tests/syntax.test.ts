@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'claude-code/testing'
 
-import { bash, powershell, stripQuoted } from '../hooks/rules'
+import { bash, powershell, stripQuoted } from '../hooks/syntax'
 
 const kind = (v: ReturnType<typeof bash>) => (v === undefined ? 'pass' : 'deny' in v ? 'deny' : 'note')
 
@@ -70,5 +70,5 @@ test('a denied Bash call never reaches the tool', async ($, on) => {
   })
   const r = await $.tool.call({ tool: 'Bash', command: 'pwsh -Command Get-Date' })
   expect(ran).toBe(false)
-  expect(JSON.stringify(r)).toContain('shell-sense')
+  expect(JSON.stringify(r)).toContain('guard:')
 })

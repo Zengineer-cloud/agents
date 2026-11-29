@@ -1,6 +1,6 @@
-// Pure logic for session-context: the short notes Claude reads with the first
-// prompt. Claude Code sends git status and recent commits itself, so these are
-// only what it does not send.
+// Pure logic for the short notes Claude reads with the first prompt. Claude Code
+// sends git status and recent commits itself, so these are only what it does
+// not send.
 
 export function notRepoLine(dir: string, repos: readonly string[]): string {
   const list = repos.length ? ` It holds ${repos.length} repos (${repos.slice(0, 12).join(', ')}${repos.length > 12 ? ', ...' : ''}).` : ''

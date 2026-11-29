@@ -1,4 +1,4 @@
-// Pure rules for shell-sense: no `$`, so `claude plugin test` can run them directly.
+// Pure rules for shell syntax: no `$`, so `claude plugin test` can run them directly.
 // Each rule answers a deny reason (the call never runs) or a note the model reads
 // after the result. Deny only what is certain to fail; note what is only likely.
 
@@ -46,7 +46,7 @@ export function bash(command: string): Verdict {
   if (INLINE_SCRIPT.test(command) && WRITES_FILES.test(command)) {
     return {
       deny:
-        'shell-sense: this inline script edits files. Use the Edit or Write tool instead, so the diff shows, ' +
+        'guard: this inline script edits files. Use the Edit or Write tool instead, so the diff shows, ' +
         'the formatter hook runs, and Claude keeps an accurate view of the file. For a large mechanical change, ' +
         'Write the script to the scratchpad first and run it from there.',
     }
@@ -54,26 +54,26 @@ export function bash(command: string): Verdict {
   if (hasHeredoc && lines > HEREDOC_MAX_LINES) {
     return {
       deny:
-        `shell-sense: this heredoc is ${lines} lines. Long heredocs fail in this shell with "unexpected EOF". ` +
+        `guard: this heredoc is ${lines} lines. Long heredocs fail in this shell with "unexpected EOF". ` +
         'Write the content to a file with the Write tool (the scratchpad is fine), then run or cat that file.',
     }
   }
   if (/(^|[\s;&|])pwsh(\.exe)?(\s|$)/.test(stripQuoted(command))) {
     return {
       deny:
-        'shell-sense: pwsh (PowerShell 7) is not installed here. Use the PowerShell tool, which runs Windows PowerShell 5.1.',
+        'guard: pwsh (PowerShell 7) is not installed here. Use the PowerShell tool, which runs Windows PowerShell 5.1.',
     }
   }
   if (/(^|[\s;&|])tar\s[^|;&\n]{0,300}\s['"]?[A-Za-z]:[\\/]/.test(command) && !/--force-local/.test(command)) {
     return {
       deny:
-        'shell-sense: GNU tar reads "C:" as a remote host. Add --force-local, or use a /c/... path.',
+        'guard: GNU tar reads "C:" as a remote host. Add --force-local, or use a /c/... path.',
     }
   }
   if (/(^|\s)[A-Za-z]:\\[^\s'"]/.test(stripQuoted(command))) {
     return {
       note:
-        'shell-sense: Bash removes unquoted backslashes, so a path like Z:\\dir\\file becomes Z:dirfile. ' +
+        'guard: Bash removes unquoted backslashes, so a path like Z:\\dir\\file becomes Z:dirfile. ' +
         'In Bash, write /z/dir/file or Z:/dir/file, or quote the Windows path.',
     }
   }
@@ -97,7 +97,7 @@ export function powershell(command: string): Verdict {
   if (hereStringBody(command)?.includes('"')) {
     return {
       deny:
-        'shell-sense: PowerShell 5.1 splits a native argument at embedded double quotes, so git reads parts of this ' +
+        'guard: PowerShell 5.1 splits a native argument at embedded double quotes, so git reads parts of this ' +
         'message as pathspecs. Write the message to a file with the Write tool and run git commit -F <file>.',
     }
   }

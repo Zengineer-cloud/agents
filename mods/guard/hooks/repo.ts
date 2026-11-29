@@ -1,4 +1,4 @@
-// Pure rules for repo-lock: which package manager a folder uses, and whether a
+// Pure rules for the repo lock: which package manager a folder uses, and whether a
 // command would change dependencies with a different one, or from a folder that
 // is not a project at all (the parent Z:\github_projects, for example).
 
@@ -73,17 +73,17 @@ export function pmCalls(command: string): { cd?: string; calls: PmCall[] } {
 }
 
 export function verdict(call: PmCall, repoPm: Pm | undefined, dir: string): string | undefined {
-  if (call.isGlobal) return undefined // package-gate asks about global installs
+  if (call.isGlobal) return undefined // the package gate asks about global installs
   if (repoPm === undefined) {
     return (
-      `repo-lock: ${dir} has no lockfile in it or above it, so "${call.pm} ${call.verb}" would start a new ` +
+      `guard: ${dir} has no lockfile in it or above it, so "${call.pm} ${call.verb}" would start a new ` +
       'dependency tree in the wrong place. Start the command with an absolute cd into the repo, ' +
       'for example: cd /z/github_projects/<repo> && ...'
     )
   }
   if (repoPm !== call.pm) {
     return (
-      `repo-lock: ${dir} uses ${repoPm} (its lockfile says so). "${call.pm} ${call.verb}" would write a second ` +
+      `guard: ${dir} uses ${repoPm} (its lockfile says so). "${call.pm} ${call.verb}" would write a second ` +
       `lockfile and a different node_modules layout. Use ${repoPm} instead.`
     )
   }

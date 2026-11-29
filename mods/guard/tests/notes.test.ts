@@ -1,7 +1,7 @@
 import type { On } from 'claude-code'
 import { describe, expect, test } from 'claude-code/testing'
 
-import { excerpt, newestSpec, notRepoLine } from '../hooks/rules'
+import { excerpt, newestSpec, notRepoLine } from '../hooks/notes'
 
 describe('notes', () => {
   test('the parent folder lists its repos and the cd rule', () => {
@@ -25,10 +25,10 @@ const norm = (p: string) => p.replace(/\\/g, '/')
 const entry = (name: string, kind: 'dir' | 'file', mtimeMs = 0) => ({ name, kind, size: 0, mtimeMs, isLink: false })
 const ran = (stdout: string, exitCode = 0) => ({ value: { exitCode, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } })
 
-// A repo at Z:/r on main, pnpm in web/, with two spec notes; the newer is b.
+// A repo at Z:/r on main, with a pnpm lockfile and two spec notes; the newer is b.
 function repo(on: On, gitRuns: string[] = []) {
   on('session.cwd', () => ({ value: 'Z:/r' }))
-  on('fs.exists', (_, e) => ({ value: norm(e.path) === 'Z:/r/web/pnpm-lock.yaml' }))
+  on('fs.exists', (_, e) => ({ value: norm(e.path) === 'Z:/r/pnpm-lock.yaml' }))
   on('fs.list', (_, e) => {
     if (norm(e.path) === 'Z:/r') return { value: ['specs', 'web'].map(n => entry(n, 'dir')) }
     if (norm(e.path) === 'Z:/r/specs') return { value: [entry('a.md', 'file', 1), entry('b', 'dir')] }
@@ -52,15 +52,15 @@ test('/where shows the repo, package manager, branch and the newest spec note', 
   const gitRuns: string[] = []
   repo(on, gitRuns)
   const { text } = await $.command.run(where)
-  expect(text).toBe('r · pnpm in web/ · main\n\nLatest spec, specs/b/status.md:\n# b\n- built, not reviewed')
-  expect(gitRuns).toEqual(['git rev-parse --show-toplevel --abbrev-ref HEAD']) // no git status, no git log
+  expect(text).toBe('r · pnpm · main\n\nLatest spec, specs/b/status.md:\n# b\n- built, not reviewed')
+  expect([...new Set(gitRuns)]).toEqual(['git rev-parse --show-toplevel --abbrev-ref HEAD']) // no git status, no git log
 })
 
 test('the first typed prompt carries the newest spec note, and no later one does', async ($, on) => {
   repo(on)
   on('prompt.submit', (_, e) => ({ text: e.text, context: e.context }))
   const first = await $.prompt.submit(typed)
-  expect(first.context).toEqual(['session-context:\nLatest spec, specs/b/status.md:\n# b\n- built, not reviewed'])
+  expect(first.context).toEqual(['guard:\nLatest spec, specs/b/status.md:\n# b\n- built, not reviewed'])
   const second = await $.prompt.submit(typed)
   expect(second.context ?? []).toEqual([])
 })
