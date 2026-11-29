@@ -1,6 +1,7 @@
+import type { On } from 'claude-code'
 import { describe, expect, test } from 'claude-code/testing'
 
-import { MARK, MENTIONS_SECRET, addsMark, envDump, isSecretFile, redact, shellRead } from '../hooks/secrets'
+import { MARK, MENTIONS_SECRET, addsMark, envDump, gitSteps, isSecretFile, pushedSecrets, redact, shellRead, untrackedSecrets } from '../hooks/secrets'
 
 // Values are built at run time so no secret-looking literal sits in the repo.
 const filler = (seed: string, n: number) => seed.repeat(Math.ceil(n / seed.length)).slice(0, n)
@@ -94,7 +95,64 @@ describe('shell reads', () => {
   })
 })
 
+describe('git add and git push', () => {
+  test('finds the commands that stage every file or push', () => {
+    expect(gitSteps('git add -A')).toEqual({ stagesAll: true, pushes: false })
+    expect(gitSteps('cd /z/r && git add . && git commit -m wip && git push')).toEqual({ stagesAll: true, pushes: true })
+    expect(gitSteps('git add --all; git status')).toEqual({ stagesAll: true, pushes: false })
+    expect(gitSteps('git push -u origin main')).toEqual({ stagesAll: false, pushes: true })
+  })
+  test('staging files by name, and other git commands, are not checked', () => {
+    for (const command of [
+      'git add src/a.ts README.md',
+      'git add -u', // tracked files only: no untracked file is staged
+      'git status',
+      'git commit -m "git push later"',
+      'echo git add -A',
+      "cat > notes.md <<'EOF'\ngit push\nEOF",
+    ])
+      expect(gitSteps(command)).toEqual({ stagesAll: false, pushes: false })
+  })
+  test('untracked secret files are picked out of git status', () => {
+    const status = ' M src/a.ts\n?? .env\n?? notes.md\n?? keys/server.pem\n?? .env.example\nA  tokens.json\n'
+    expect(untrackedSecrets(status)).toEqual(['.env', 'keys/server.pem'])
+    expect(untrackedSecrets(' M src/a.ts\n?? notes.md\n')).toEqual([])
+  })
+  test('secret files are picked out of the commits to push, each once', () => {
+    expect(pushedSecrets('src/a.ts\n.dev.vars\n\nREADME.md\n.dev.vars\nconfig/tokens.json\n')).toEqual(['.dev.vars', 'config/tokens.json'])
+    expect(pushedSecrets('src/a.ts\n.env.example\n')).toEqual([])
+  })
+  test('the fail-closed fallback covers git add and git push', () => {
+    expect(MENTIONS_SECRET.test('git add -A')).toBe(true)
+    expect(MENTIONS_SECRET.test('git  push origin main')).toBe(true)
+    expect(MENTIONS_SECRET.test('git status')).toBe(false)
+  })
+})
+
 describe('redaction', () => {
+  test('token shapes with no key name beside them', () => {
+    const bearer = filler('aB3dE5fG7h', 40)
+    const slack = ['xox', 'b-'].join('') + filler('1234567890', 24)
+    const aws = ['AK', 'IA'].join('') + filler('Q2W3E4R5T6', 16)
+    const jwt = [`eyJ${filler('hbGciOiJI', 20)}`, `eyJ${filler('zdWIiOiIx', 20)}`, filler('SflKxwRJ_-', 24)].join('.')
+    for (const [line, value] of [
+      [`> Authorization: Bearer ${bearer}`, bearer],
+      [`curl -H "authorization: token ${bearer}" https://example.com`, bearer],
+      [`posted with ${slack} to #general`, slack],
+      [`[default] id ${aws} in us-east-1`, aws],
+      [`cookie session=${jwt}; Path=/`, jwt],
+    ]) {
+      const r = redact(line)
+      expect(r.count).toBe(1)
+      expect(r.text).not.toContain(value)
+    }
+    // The header name stays, so the reader knows what was hidden.
+    expect(redact(`Authorization: Bearer ${bearer}`).text).toBe(`Authorization: Bearer ${MARK}`)
+  })
+  test('text that only looks like those shapes stays readable', () => {
+    for (const line of ['Authorization: Bearer <token>', 'the xoxo sign-off', 'AKIA is the AWS key id prefix', 'eyJ starts a JWT header'])
+      expect(redact(line).text).toBe(line)
+  })
   test('env lines keep the name and hide the value', () => {
     const v = filler('Q9w8E7r6T5', 32)
     const r = redact(`TURNSTILE_SECRET_KEY=${v}\nPUBLIC_SITE_URL=https://example.com`)
@@ -239,4 +297,52 @@ test('an Edit that writes the marker never reaches the tool', async ($, on) => {
   const r = await $.tool.call({ tool: 'Edit', file_path: 'src/config.ts', old_string: 'apiKey: x', new_string: `apiKey: ${MARK}` })
   expect(ran).toBe(false)
   expect(JSON.stringify(r)).toContain('guard:')
+})
+
+// A repo at Z:/r. `git status` and `git log` answer what the test gives them.
+function gitRepo(on: On, answers: { status?: string; log?: string }) {
+  const state = { ran: [] as string[], gitRuns: [] as string[] }
+  const out = (stdout: string, exitCode = 0) => ({ value: { exitCode, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } })
+  on('session.cwd', () => ({ value: 'Z:/r' }))
+  on('fs.exists', () => ({ value: false }))
+  on('ui.status', () => ({ value: undefined }))
+  on('process.run', (_, e) => {
+    state.gitRuns.push(`${e.argv.join(' ')} @ ${e.init?.cwd}`)
+    if (e.argv[1] === 'status') return out(answers.status ?? '')
+    if (e.argv[1] === 'log') return e.argv[2] === '@{u}..HEAD' ? out('', 128) : out(answers.log ?? '') // no upstream: falls back to origin/HEAD
+    return out('Z:/r\nmain\n')
+  })
+  const reached = (command: string) => {
+    state.ran.push(command)
+    return { result: { stdout: '', stderr: '', interrupted: false } }
+  }
+  on('tool.call', { tool: 'Bash' }, (_, e) => reached(e.command))
+  on('tool.call', { tool: 'PowerShell' }, (_, e) => reached(e.command))
+  return state
+}
+
+test('git add -A is denied while an untracked secret file would be staged', async ($, on) => {
+  const state = gitRepo(on, { status: '?? .env\n?? notes.md\n' })
+  const r = await $.tool.call({ tool: 'Bash', command: 'cd /z/r/web && git add -A && git commit -m wip' })
+  expect(state.ran).toEqual([])
+  expect(JSON.stringify(r)).toContain('guard: .env would be staged')
+  expect(state.gitRuns).toContain('git status --porcelain --untracked-files=all @ Z:/r/web') // in the folder the command names
+})
+
+test('git push is denied while the commits to push hold a secret file', async ($, on) => {
+  const state = gitRepo(on, { log: 'src/a.ts\n.dev.vars\n' })
+  const r = await $.tool.call({ tool: 'PowerShell', command: 'git push origin main' })
+  expect(state.ran).toEqual([])
+  expect(JSON.stringify(r)).toContain('guard: the commits to push touch .dev.vars')
+  expect(state.gitRuns.filter(run => run.startsWith('git log'))).toEqual([
+    'git log @{u}..HEAD --name-only --format= @ Z:/r',
+    'git log origin/HEAD..HEAD --name-only --format= @ Z:/r',
+  ])
+})
+
+test('git add -A and git push run when no secret file is involved', async ($, on) => {
+  const state = gitRepo(on, { status: '?? notes.md\n M src/a.ts\n', log: 'src/a.ts\n.env.example\n' })
+  await $.tool.call({ tool: 'Bash', command: 'git add -A' })
+  await $.tool.call({ tool: 'Bash', command: 'git push' })
+  expect(state.ran).toEqual(['git add -A', 'git push'])
 })

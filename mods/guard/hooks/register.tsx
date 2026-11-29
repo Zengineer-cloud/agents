@@ -4,7 +4,7 @@ import type { EngineInterface, Register, ToolCallResult } from 'claude-code'
 import { type SpecFile, excerpt, newestSpec, notRepoLine } from './notes'
 import { LOOKS_LIKE_INSTALL, type Pkg, fromCommand, fromManifestEdit, isManifest } from './packages'
 import { CHANGES_BRANCH, LOCKFILES, type Pm, ancestors, join, pmCalls, verdict, winPath } from './repo'
-import { MARK, MENTIONS_SECRET, addsMark, envDump, isSecretFile, redact, shellRead } from './secrets'
+import { MARK, MENTIONS_SECRET, addsMark, envDump, gitSteps, isSecretFile, pushedSecrets, redact, shellRead, untrackedSecrets } from './secrets'
 import { type Verdict, bash, powershell } from './syntax'
 
 // ── where: repo · package manager · branch ────────────────────────────────────
@@ -148,6 +148,39 @@ const MARK_DENY = (file: string) =>
   'If the file really needs the marker text, ask the user.'
 const UNSCANNED = 'guard could not scan this tool output for secrets, so it hid all of it. Rerun with less output (head, a filter, a smaller file).'
 
+async function git($: EngineInterface, cwd: string, args: string[]): Promise<string | undefined> {
+  const r = await $.process.run(['git', ...args], { cwd, timeoutMs: 15000 }).catch(() => undefined)
+  return r?.exitCode === 0 ? r.stdout : undefined
+}
+
+// Before git add -A / git add . : untracked secret files that .gitignore misses.
+// Before git push: secret files inside the commits about to leave.
+async function gitDeny($: EngineInterface, command: string): Promise<string | undefined> {
+  const { stagesAll, pushes } = gitSteps(command)
+  if (!stagesAll && !pushes) return undefined
+  const cwd = await $.session.cwd()
+  const { cd } = pmCalls(command)
+  const dir = cd === undefined ? cwd : join(cwd, cd)
+  if (stagesAll) {
+    const risky = untrackedSecrets((await git($, dir, ['status', '--porcelain', '--untracked-files=all'])) ?? '')
+    if (risky.length) {
+      return `guard: ${risky.join(', ')} would be staged, and ${risky.length === 1 ? 'it looks' : 'they look'} like secrets. ` +
+        'Add them to .gitignore first, or stage files by name.'
+    }
+  }
+  if (pushes) {
+    const files =
+      (await git($, dir, ['log', '@{u}..HEAD', '--name-only', '--format='])) ??
+      (await git($, dir, ['log', 'origin/HEAD..HEAD', '--name-only', '--format=']))
+    const risky = pushedSecrets(files ?? '')
+    if (risky.length) {
+      return `guard: the commits to push touch ${risky.join(', ')}, which look like secrets. ` +
+        'Stop and show the user. Do not push until they decide.'
+    }
+  }
+  return undefined
+}
+
 // ── shell commands: every rule, cheapest first, the question to the user last ──
 async function lockDeny($: EngineInterface, command: string): Promise<string | undefined> {
   const { cd, calls } = pmCalls(command)
@@ -167,7 +200,7 @@ async function shellDeny($: EngineInterface, command: string, syntax: Verdict): 
   const file = shellRead(command)
   if (file) return READ_DENY(file)
   if (envDump(command)) return 'guard: dumping every environment variable would print secrets. Read the one variable you need by name.'
-  return (await lockDeny($, command)) ?? (await installDeny($, command))
+  return (await gitDeny($, command)) ?? (await lockDeny($, command)) ?? (await installDeny($, command))
 }
 
 // After the command ran: redraw the line, and attach a syntax note for the model.

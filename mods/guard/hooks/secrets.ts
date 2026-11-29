@@ -102,7 +102,25 @@ export function envDump(command: string): boolean {
 // closed when the command names anything secret-shaped, and let the rest through.
 // `process.env` and `$env:NAME` name no file and dump nothing.
 export const MENTIONS_SECRET =
-  /(?<![\w)\]?])\.env\b|\.dev\.vars|tokens?\.json|credentials|\.pem\b|\.key\b|id_(rsa|ed25519)|printenv|(?<!\$)\benv:/i
+  /(?<![\w)\]?])\.env\b|\.dev\.vars|tokens?\.json|credentials|\.pem\b|\.key\b|id_(rsa|ed25519)|printenv|(?<!\$)\benv:|git\s+(add|push)/i
+
+// ── git add and git push ──────────────────────────────────────────────────────
+// `git add -A` or `git add .` stages every untracked file, a secret one that
+// .gitignore misses included. `git push` sends whatever the commits hold.
+export function gitSteps(command: string): { stagesAll: boolean; pushes: boolean } {
+  const git = segments(command).filter(w => w[0] === 'git')
+  return {
+    stagesAll: git.some(w => w[1] === 'add' && w.slice(2).some(x => x === '-A' || x === '--all' || x === '.')),
+    pushes: git.some(w => w[1] === 'push'),
+  }
+}
+
+// `git status --porcelain --untracked-files=all`: the untracked files that look like secrets.
+export const untrackedSecrets = (status: string) =>
+  status.split('\n').filter(l => l.startsWith('??')).map(l => l.slice(3).trim()).filter(isSecretFile)
+
+// `git log <range> --name-only --format=`: the files that look like secrets, each once.
+export const pushedSecrets = (log: string) => [...new Set(log.split('\n').map(l => l.trim()).filter(isSecretFile))]
 
 // ── redaction ─────────────────────────────────────────────────────────────────
 export const MARK = '[redacted by guard]'
@@ -150,9 +168,13 @@ const RULES: Rule[] = [
   { re: new RegExp(`("(?!public)[A-Za-z0-9_:.-]{0,64}(?:${KEYWORDS})[A-Za-z0-9_]{0,64}"\\s*:\\s*")([^"]{8,})`, 'gi'), keep: 1 },
   // <writeToken>...</writeToken> in XML
   { re: /(<\w{0,64}(?:token|secret|password|apikey)\w{0,64}>)([^<]{12,})(?=<\/)/gi, keep: 1 },
+  { re: /(Authorization:\s*(?:Bearer|token)\s+)([A-Za-z0-9._~+/=-]{20,})/gi, keep: 1 },
   { re: /(?<![A-Za-z0-9+/])sk[A-Za-z0-9]{70,}(?![A-Za-z0-9+/=])/g }, // Sanity
   { re: /(?<![A-Za-z0-9])sk-(?:ant-|proj-)?[A-Za-z0-9_-]{30,}/g }, // Anthropic, OpenAI
   { re: /\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{40,})/g },
+  { re: /\bxox[abprs]-[A-Za-z0-9-]{10,}/g }, // Slack
+  { re: /\bAKIA[0-9A-Z]{16}\b/g }, // AWS access key id
+  { re: /\beyJ[\w-]{10,}\.eyJ[\w-]{10,}\.[\w-]{10,}/g }, // JWT
   { re: /\boauth:[a-z0-9]{20,}/g }, // Twitch chat token
 ]
 
