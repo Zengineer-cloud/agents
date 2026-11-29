@@ -3,7 +3,9 @@
 <!-- Rules that change what a code review reports. Claude Code's managed Code Review
      reads this file on GitHub PRs, from the base branch, never from the PR itself.
      The factory review stage reads it too. Local /code-review reads CLAUDE.md, not
-     this file. Project facts and conventions belong in AGENTS.md.
+     this file. Project facts and conventions belong in AGENTS.md. The managed
+     review's docs name CLAUDE.md and REVIEW.md, not AGENTS.md, so "Always
+     check" repeats the AGENTS.md rules a review must apply.
      The managed review applies lowered severity, exclusions and the nit cap only
      when the default branch is protected.
      https://code.claude.com/docs/en/code-review-customize -->

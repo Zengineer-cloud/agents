@@ -101,13 +101,13 @@ Every stage reads and writes `specs/<slug>/` in the target repo:
   stays: the repo's deny and ask rules come with the checkout, and the branch
   reaches you only when it is pushed. Check that the factory plugin loads in
   that session before you rely on it.
-- **Guard against filler and empty tests.** The test-author writes only tests
-  that can fail, with literal expected values and no assertions on mocks. The
-  verifier rejects such tests as evidence and flags silenced checkers. The
-  review's test and simplicity lenses report hidden failures, unrequested
-  options, and idioms older than the toolchain the repo pins. The rules
-  themselves live in the target repo's AGENTS.md (Conventions, Tests,
-  Language notes), so every agent reads the same ones.
+- **One set of rules.** The rules against filler, hidden failures, silenced
+  checkers and tests that prove nothing live in the target repo's AGENTS.md
+  (Conventions, Tests, Language notes). The builder, the test-author, the
+  verifier and the review lenses point there and add only what their role
+  needs. `REVIEW.md` repeats the ones a review must apply, because the
+  managed Code Review's docs name `CLAUDE.md` and `REVIEW.md`, not
+  `AGENTS.md`.
 
 ## Requirements in the target repo
 
