@@ -119,7 +119,7 @@ for it.
 
 | Layer | What it covers |
 | :- | :- |
-| `deny` rules | Secrets are never read or written: `.env*`, `.dev.vars*`, key files, `~/.ssh`, `~/.gnupg`, cloud credentials (AWS, GCP, Azure, Kubernetes), tool and registry credentials (GitHub CLI, Docker, npm, PyPI, RubyGems, `~/.git-credentials`, `~/.netrc`). `.env.example` stays usable. Lockfiles (`package-lock.json`, `pnpm-lock.yaml`, `*.lock`, `*.lockb`, `go.sum`) are not read either: they are large, and they only change through the package manager. |
+| `deny` rules | Secrets are never read or written: `.env*`, `.dev.vars*`, key files, `~/.ssh`, `~/.gnupg`, cloud credentials (AWS, GCP, Azure, Kubernetes), tool and registry credentials (GitHub CLI, Docker, npm, PyPI, RubyGems, `~/.git-credentials`, `~/.netrc`). `.env.example` stays usable. |
 | File search | `settings.json` sets `CLAUDE_CODE_GLOB_NO_IGNORE=false`, so Claude's file search respects `.gitignore`. By default it also lists ignored files such as `node_modules` and build output. |
 | `ask` rules | A person approves `git push`, `git reset --hard`, `git clean`, `gh pr merge`, CI workflow edits, shell downloads (`curl`, `wget`, `Invoke-WebRequest`, `Invoke-RestMethod`), and any command retried outside the sandbox. These prompt in every permission mode, including auto. |
 | Web allowlist | `allow` holds `WebFetch(domain:...)` rules for vendor documentation hosts. Claude reads those without asking. A fetch from any other host prompts, and so does a redirect to another host. Add the docs hosts for your stack, for example `docs.python.org` or `nodejs.org`. List hosts the vendor writes, not hosts anyone can post to (`docs.github.com`, not `github.com`). |
@@ -188,9 +188,11 @@ the secret on it, stops a script that opens the file while it runs.
   own machine with a fresh checkout, so secrets that aren't in git aren't there.
 - **`*.pem` and `*.key` are denied wholesale.** Delete those two lines from
   `settings.json` if your repo keeps non-secret files with those extensions.
-- **Lockfiles can't be read.** To check a resolved version, ask the package
-  manager (`npm ls <pkg>`, `pnpm why <pkg>`), or delete the lockfile lines from
-  `settings.json`.
+- **A bare file name in a rule matches in every subfolder,** and a `Read` deny
+  also blocks Edit and Write. `Read(*.lock)` would hide the lockfile that
+  `AGENTS.md` tells agents to follow, and block the factory's
+  `specs/<slug>/tests.lock`. Start a pattern with `/` to match from the
+  project root only.
 
 ## User-level mods
 
