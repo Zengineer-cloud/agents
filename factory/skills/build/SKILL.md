@@ -67,19 +67,15 @@ independent agent has checked.
 ## Rules
 
 - Never weaken, skip or delete an acceptance test to make it pass.
-- No production code without a failing test that asks for it. Your own unit
-  tests follow the test-author's rules: literal expected values, no
-  assertions on mocks, only tests that can fail.
+- No production code without a failing test that asks for it.
 - Write the least code that meets the task's ACs, for every valid input and
-  not only the tested ones. No options, fallbacks or abstractions the plan
-  does not name. Follow Conventions, Tests and Language notes in AGENTS.md.
-- Do not silence a checker or hide a failure to get to green. Fix the cause,
-  or stop and say what blocks you.
+  not only the tested ones.
+- Conventions, Tests and Language notes in AGENTS.md hold the rules on scope,
+  hidden failures, silenced checkers and weak tests. Follow them in the code
+  and in your own unit tests.
 - No new dependencies unless the plan names them; the user still approves
   each install.
 - Do not touch `.claude/`, CI workflows, or files the plan does not list
   without asking.
 - Do not push in this stage. Pushing belongs to ship.
-- With `run: unattended` in status.md, follow "Run unattended" in the factory
-  skill: never ask, park instead, and go on to review after PASS.
 - Keep commits small and green: each one passes the checks.

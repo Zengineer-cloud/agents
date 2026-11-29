@@ -40,12 +40,7 @@
       "Read(~/.pypirc)",
       "Read(~/.git-credentials)",
       "Read(~/.gem/credentials)",
-      "Read(~/.azure/**)",
-      "Read(package-lock.json)",
-      "Read(pnpm-lock.yaml)",
-      "Read(*.lock)",
-      "Read(*.lockb)",
-      "Read(go.sum)"
+      "Read(~/.azure/**)"
     ],
     "ask": [
       "Bash(git push *)",

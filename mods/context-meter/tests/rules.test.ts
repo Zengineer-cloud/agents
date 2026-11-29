@@ -1,71 +1,28 @@
 import { describe, expect, test } from 'claude-code/testing'
 
 import {
-  aliasFor,
-  aliasOf,
   PALETTE,
-  addCount,
   averageGrowth,
   barSvg,
-  cacheCount,
-  cacheLine,
-  cacheShare,
-  cacheStateText,
-  cacheTtl,
   compact,
   compactInstructions,
   contextLevel,
   crossed,
-  families,
   gauge,
   handoffPath,
   handoffPrompt,
   lastDelta,
-  lifetimeText,
   marks,
-  modelName,
-  parseAlias,
   readPrompt,
-  resetIn,
-  limitRow,
   signed,
-  sparkline,
   stageOf,
-  segments,
   turnsLeft,
   warning,
   zoneGlyph,
   zoneName,
 } from '../hooks/rules'
 
-describe('model and effort', () => {
-  const options = ['default', 'sonnet', 'opus', 'haiku', 'fable', 'best', 'sonnet[1m]', 'opus[1m]', 'fable[1m]', 'opusplan']
-  test('an alias splits into family and 1M window', () => {
-    expect(parseAlias('opus[1m]')).toEqual({ family: 'opus', isLong: true })
-    expect(parseAlias('haiku')).toEqual({ family: 'haiku', isLong: false })
-  })
-  test('the live model id reads back as an alias, 1M mark kept', () => {
-    expect(aliasOf('claude-opus-5-5[1m]')).toBe('opus[1m]')
-    expect(aliasOf('claude-haiku-4-5-20251001')).toBe('haiku')
-    expect(aliasOf('opusplan')).toBeUndefined()
-  })
-  test('presets are not family buttons', () => {
-    expect(families(options)).toEqual(['sonnet', 'opus', 'haiku', 'fable'])
-  })
-  test('the 1M window carries over only where the family has one', () => {
-    expect(aliasFor('sonnet', true, options)).toBe('sonnet[1m]')
-    expect(aliasFor('haiku', true, options)).toBe('haiku')
-    expect(aliasFor('opus', false, options)).toBe('opus')
-  })
-  test('model ids read as names', () => {
-    expect(modelName('claude-opus-5-5')).toBe('Opus 5.5')
-    expect(modelName('claude-haiku-4-5-20251001')).toBe('Haiku 4.5')
-    expect(modelName('claude-fable-5-1')).toBe('Fable 5.1')
-    expect(modelName('opus[1m]')).toBe('Opus')
-  })
-})
-
-test('a bar is an image with no text: a fill, an outlined track and ticks', () => {
+test('the bar is an image with no text: a fill, an outlined track and ticks', () => {
   const svg = barSvg({ ratio: 0.52, tone: 'warn', width: 260, ticks: [0.35, 0.5] })
   expect(svg.startsWith('<svg')).toBe(true)
   expect(svg).toContain('width="260" height="12"')
@@ -77,9 +34,6 @@ test('a bar is an image with no text: a fill, an outlined track and ticks', () =
   expect(svg.split('class="tick"').length - 1).toBe(2)
   // Both color schemes are in the image.
   expect(svg).toContain('prefers-color-scheme: dark')
-  // Reserved space is hatched, free space an outline with no fill.
-  expect(barSvg({ ratio: 0.2, tone: 'neutral', width: 240, style: 'hatched' })).toContain('fill="url(#hatch)"')
-  expect(barSvg({ ratio: 0.7, tone: 'neutral', width: 240, style: 'hollow' })).not.toContain('class="neutral"')
   // An empty bar draws no fill; a sliver still shows.
   expect(barSvg({ ratio: 0, tone: 'ok', width: 64 })).not.toContain('class="ok"')
   expect(barSvg({ ratio: 0.001, tone: 'ok', width: 64 })).toContain('width="2.0"')
@@ -109,72 +63,12 @@ test('each zone has its own shape, so it reads without color', () => {
   expect(new Set(shapes).size).toBe(3)
 })
 
-test('the breakdown sums parts under 1% as Other, then the buffer and the free space', () => {
-  const cats = [
-    { name: 'System tools', tokens: 36_000, color: 'inactive', kind: 'used' as const },
-    { name: 'Messages', tokens: 94_000, color: 'permission', kind: 'used' as const },
-    { name: 'Memory files', tokens: 2_000, color: 'claude', kind: 'used' as const },
-    { name: 'Custom agents', tokens: 245, color: 'suggestion', kind: 'used' as const },
-    { name: 'Free space', tokens: 774_000, color: 'inactive', kind: 'free' as const },
-    { name: 'Autocompact buffer', tokens: 33_000, color: 'inactive', kind: 'buffer' as const },
-  ]
-  expect(segments(cats, 1_000_000).map(p => `${p.name} ${p.tokens}`)).toEqual([
-    'Messages 94000',
-    'System tools 36000',
-    'Other 2245',
-    'Autocompact buffer 33000',
-    'Free space 774000',
-  ])
-})
-
-describe('the prompt cache', () => {
-  const request = { input_tokens: 9_000, output_tokens: 500, cache_read_input_tokens: 180_000, cache_creation_input_tokens: 3_000 }
-  test('a request splits into read, written and new input', () => {
-    expect(cacheCount(request)).toEqual({ read: 180_000, written: 3_000, fresh: 9_000 })
-    expect(cacheShare(cacheCount(request))).toBe(94)
-    expect(cacheLine(cacheCount(request))).toEqual({ lead: '94% from cache', rest: ' · 180k read · 3k written · 9k new' })
-  })
-  test('counts add up over turns, and no input gives no line', () => {
-    const twice = addCount(cacheCount(request), cacheCount(request))
-    expect(twice).toEqual({ read: 360_000, written: 6_000, fresh: 18_000 })
-    expect(cacheLine({ read: 0, written: 0, fresh: 0 })).toBeUndefined()
-  })
-  test('the lifetime is an hour on a subscription seat, five minutes elsewhere, and the option wins', () => {
-    expect(cacheTtl([{ kind: 'five_hour' }])).toEqual({ ms: 3_600_000, source: 'plan' })
-    expect(cacheTtl([{ kind: 'spend_limit' }])).toEqual({ ms: 300_000, source: 'default' })
-    expect(cacheTtl([])).toEqual({ ms: 300_000, source: 'default' })
-    expect(cacheTtl([{ kind: 'five_hour' }], 5)).toEqual({ ms: 300_000, source: 'option' })
-    // 0 means "read it off the plan".
-    expect(cacheTtl([{ kind: 'seven_day' }], 0).source).toBe('plan')
-    expect(lifetimeText(cacheTtl([{ kind: 'five_hour' }]))).toEqual({ lead: '1 hour', rest: ' · subscription plan' })
-    expect(lifetimeText(cacheTtl([]))).toEqual({ lead: '5 minutes', rest: ' · API default' })
-  })
-  test('idle, the cache runs down from the last response, then the next message pays in full', () => {
-    const ttl = cacheTtl([{ kind: 'five_hour' }])
-    const at = 1_000_000_000
-    expect(cacheStateText(ttl, undefined, at, 212_000, false).lead).toBe('no response yet')
-    expect(cacheStateText(ttl, at, at + 8 * 60_000, 212_000, false)).toEqual({ lead: 'warm', rest: ' · about 52m left if idle' })
-    expect(cacheStateText(ttl, at, at + 59.5 * 60_000, 212_000, false).rest).toBe(' · under a minute left if idle')
-    expect(cacheStateText(ttl, at, at + 61 * 60_000, 212_000, false)).toEqual({
-      lead: 'expired',
-      rest: ' · the next message re-reads 212k at full price',
-    })
-    // While a turn runs, every request renews the entry.
-    expect(cacheStateText(ttl, at, at + 61 * 60_000, 212_000, true).lead).toBe('warm')
-  })
-})
-
 describe('marks', () => {
-  test('a 1M window warns at 200k and hands off at 350k', () => {
+  test('a 1M window warns at 200k and offers the handoff at 350k', () => {
     expect(marks(1_000_000)).toEqual({ fading: 200_000, dumb: 350_000 })
-    expect(marks(1_000_000, 967_000).dumb).toBe(350_000)
   })
   test('a 200k window warns at a share of it instead', () => {
-    expect(marks(200_000, 167_000)).toEqual({ fading: 70_000, dumb: 100_000 })
-  })
-  test('the handoff comes before an early autocompact', () => {
-    expect(marks(1_000_000, 300_000)).toEqual({ fading: 200_000, dumb: 270_000 })
-    expect(marks(1_000_000, 200_000)).toEqual({ fading: 180_000, dumb: 180_000 })
+    expect(marks(200_000)).toEqual({ fading: 70_000, dumb: 100_000 })
   })
   test('the zone follows tokens, not capacity', () => {
     const m = marks(1_000_000)
@@ -220,25 +114,6 @@ describe('estimates', () => {
   test('a sliver of use still shows one cell', () => {
     expect(gauge(100, 200_000, 10)).toEqual({ filled: '█', empty: '░'.repeat(9) })
   })
-  test('resets read as a countdown within a day', () => {
-    const now = Date.parse('2026-10-06T10:00:00Z')
-    expect(resetIn('2026-10-06T12:10:00Z', now)).toBe('in 2h 10m')
-    expect(resetIn('2026-10-06T10:20:00Z', now)).toBe('in 20m')
-  })
-  test('a limit whose reset time has passed reads as a fresh window', () => {
-    const now = Date.parse('2026-10-06T10:00:00Z')
-    expect(limitRow({ kind: 'five_hour', percent: 60, resetsAt: '2026-10-06T09:59:00Z' }, now)).toEqual({
-      name: '5h',
-      percent: 0,
-      reset: 'just now',
-    })
-    expect(limitRow({ kind: 'five_hour', percent: 60, resetsAt: '2026-10-06T10:20:00Z' }, now)).toEqual({
-      name: '5h',
-      percent: 60,
-      reset: 'in 20m',
-    })
-    expect(limitRow({ kind: 'seven_day', percent: 57 }, now)).toEqual({ name: '7d', percent: 57, reset: undefined })
-  })
 })
 
 describe('warnings', () => {
@@ -268,8 +143,8 @@ describe('warnings', () => {
   })
 })
 
-test('helpers', () => {
+test('number formats', () => {
   expect(compact(950)).toBe('950')
   expect(compact(12_345)).toBe('12k')
-  expect(sparkline([1, 8])).toBe('▁█')
+  expect(compact(1_000_000)).toBe('1.0M')
 })

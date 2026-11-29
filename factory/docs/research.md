@@ -51,7 +51,7 @@ median time to merge falling from 11.2 h to 3.1 h over 17,200 PRs.
 | Deterministic steps between agent loops; cap CI retries at 2 | build and ship "two tries, then ask" |
 | Isolation per task | `[P]` tasks in worktrees |
 | Risk-tiered review | `Risk` in requirements, review scales to it |
-| Progress file and startup ritual | `status.md` "Where to resume", session-context mod |
+| Progress file and startup ritual | `status.md` "Where to resume", `guard` mod |
 | Turn each mistake into a rule or check (the ratchet) | Lessons step in ship |
 
 ### Failure modes and the answer here
@@ -108,8 +108,6 @@ May to October 2026). Local build at the time: v2.1.290.
 | Workflows (`workflows/*.js`, v2.1.154) | `factory-review`: lenses, then skeptics | 16 concurrent agents; scripts cannot touch files; plugin workflows called by name |
 | `/code-review`, `/security-review` | review at low risk, or without workflows | levels low to max, `--fix`, `--comment`; `ultra` runs in the cloud |
 | Plugin evals (`claude plugin eval`, v2.1.269) | `evals/` cases for the stage skills | runs WITH and WITHOUT the plugin; `--runs`, `--max-cost-usd` |
-| `/goal <condition>` | unattended build and review | a small fast model checks the condition after each turn from the conversation only, so the run prints `FACTORY RUN DONE` or `PARKED`; no turn cap, so the condition says "stop after 80 turns"; works in `claude -p` |
-| `--permission-mode auto --permission-prompts none --max-budget-usd` | headless unattended run | ask rules still prompt in auto mode; with prompts set to none they are denied and Claude keeps working; `--bare` would skip plugins and hooks |
 | `REVIEW.md` | review | read only by the managed Code Review service, from the base branch; local `/code-review` ignores it, so the factory review applies it itself |
 
 ### What to add later
@@ -134,4 +132,4 @@ May to October 2026). Local build at the time: v2.1.290.
 
 ### Sources
 
-[AI-native SDLC playbook](https://claude.com/blog/the-ai-native-sdlc-playbook), [loops](https://claude.com/blog/getting-started-with-loops), [Code Review customize](https://code.claude.com/docs/en/code-review-customize), [auto mode config](https://code.claude.com/docs/en/auto-mode-config), [CLI reference](https://code.claude.com/docs/en/cli-reference), [plugins](https://code.claude.com/docs/en/plugins), [plugin evals](https://code.claude.com/docs/en/plugin-evals), [skills](https://code.claude.com/docs/en/skills), [subagents](https://code.claude.com/docs/en/sub-agents), [hooks](https://code.claude.com/docs/en/hooks), [workflows](https://code.claude.com/docs/en/workflows), [worktrees](https://code.claude.com/docs/en/worktrees), [headless](https://code.claude.com/docs/en/headless), [GitHub Actions](https://code.claude.com/docs/en/github-actions), [code review](https://code.claude.com/docs/en/code-review), [permission modes](https://code.claude.com/docs/en/permission-modes), [goal](https://code.claude.com/docs/en/goal), [routines](https://code.claude.com/docs/en/scheduled-tasks), [CHANGELOG](https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md)
+[AI-native SDLC playbook](https://claude.com/blog/the-ai-native-sdlc-playbook), [loops](https://claude.com/blog/getting-started-with-loops), [Code Review customize](https://code.claude.com/docs/en/code-review-customize), [auto mode config](https://code.claude.com/docs/en/auto-mode-config), [CLI reference](https://code.claude.com/docs/en/cli-reference), [plugins](https://code.claude.com/docs/en/plugins), [plugin evals](https://code.claude.com/docs/en/plugin-evals), [skills](https://code.claude.com/docs/en/skills), [subagents](https://code.claude.com/docs/en/sub-agents), [hooks](https://code.claude.com/docs/en/hooks), [workflows](https://code.claude.com/docs/en/workflows), [worktrees](https://code.claude.com/docs/en/worktrees), [headless](https://code.claude.com/docs/en/headless), [GitHub Actions](https://code.claude.com/docs/en/github-actions), [code review](https://code.claude.com/docs/en/code-review), [permission modes](https://code.claude.com/docs/en/permission-modes), [routines](https://code.claude.com/docs/en/scheduled-tasks), [CHANGELOG](https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md)

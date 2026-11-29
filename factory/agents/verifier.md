@@ -19,14 +19,14 @@ Steps:
 1. Read `requirements.md`, the **Test strategy** in `plan.md`, and `tasks.md`.
 2. Run every check AGENTS.md lists: format or lint, typecheck, tests, build.
    Record each command and its result. A check you cannot run is "not run",
-   with the reason. Never mark it passed. Run each line of the plan's
-   **Validation** list the same way. A line that needs a person is `MANUAL`:
-   list it for the user. It does not block the verdict.
+   with the reason. Never mark it passed. When the plan has a **Validation**
+   list (medium and high risk), run each line the same way. A line that
+   needs a person is `MANUAL`: list it for the user. It does not block the
+   verdict. A low-risk plan has no list: report `Validation: none`.
 3. For each AC, find the test that covers it and confirm it ran and passed.
    Read the test: does it assert the behavior the AC states, or something
-   weaker? A test is not evidence when it asserts nothing, is skipped, only
-   checks that code runs, asserts only on calls to a mock, or computes its
-   expected value the way the code does. It is also not evidence below the
+   weaker? A test is not evidence when it is skipped, or when it breaks the
+   Tests section of AGENTS.md. It is also not evidence below the
    level the plan names: a UI criterion needs a test that renders the
    component or drives the page, and an API criterion needs one that goes
    through the route. It is also not evidence when the build named in the
@@ -37,9 +37,8 @@ Steps:
    - production code that branches on test-only conditions;
    - snapshot or fixture files rewritten to match new output without a reason
      in the spec;
-   - a checker silenced in the diff (`any`, `# type: ignore`, `@ts-ignore`,
-     `@SuppressWarnings`, a lint-disable comment) or a failure hidden by a
-     broad catch or a default that looks like success.
+   - a silenced checker or a hidden failure in the diff, as the Conventions
+     section of AGENTS.md defines them.
 5. Check the diff for work outside the tasks: files no task names, or changes
    to `.claude/`, CI workflows or dependencies that the plan does not mention.
 
