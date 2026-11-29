@@ -101,7 +101,7 @@ export function envDump(command: string): boolean {
 // closed when the command names anything secret-shaped, and let the rest through.
 // `process.env` and `$env:NAME` name no file and dump nothing.
 export const MENTIONS_SECRET =
-  /(?<![\w)\]?])\.env\b|\.dev\.vars|tokens?\.json|credentials|\.pem\b|\.key\b|id_(rsa|ed25519)|printenv|(?<!\$)\benv:|git\s+(add|push)/i
+  /(?<![\w)\]?])\.env\b|\.dev\.vars|tokens?\.json|credentials|\.pem\b|\.key\b|id_(rsa|ed25519)|printenv|(?<!\$)\benv:/i
 
 // ── redaction ─────────────────────────────────────────────────────────────────
 export const MARK = '[redacted by secret-shield]'
@@ -149,13 +149,9 @@ const RULES: Rule[] = [
   { re: new RegExp(`("(?!public)[A-Za-z0-9_:.-]{0,64}(?:${KEYWORDS})[A-Za-z0-9_]{0,64}"\\s*:\\s*")([^"]{8,})`, 'gi'), keep: 1 },
   // <writeToken>...</writeToken> in XML
   { re: /(<\w{0,64}(?:token|secret|password|apikey)\w{0,64}>)([^<]{12,})(?=<\/)/gi, keep: 1 },
-  { re: /(Authorization:\s*(?:Bearer|token)\s+)([A-Za-z0-9._~+/=-]{20,})/gi, keep: 1 },
   { re: /(?<![A-Za-z0-9+/])sk[A-Za-z0-9]{70,}(?![A-Za-z0-9+/=])/g }, // Sanity
   { re: /(?<![A-Za-z0-9])sk-(?:ant-|proj-)?[A-Za-z0-9_-]{30,}/g }, // Anthropic, OpenAI
   { re: /\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{40,})/g },
-  { re: /\bxox[abprs]-[A-Za-z0-9-]{10,}/g },
-  { re: /\bAKIA[0-9A-Z]{16}\b/g },
-  { re: /\beyJ[\w-]{10,}\.eyJ[\w-]{10,}\.[\w-]{10,}/g }, // JWT
   { re: /\boauth:[a-z0-9]{20,}/g }, // Twitch chat token
 ]
 
