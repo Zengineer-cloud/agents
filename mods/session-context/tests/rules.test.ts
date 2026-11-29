@@ -1,40 +1,15 @@
+import type { On } from 'claude-code'
 import { describe, expect, test } from 'claude-code/testing'
 
-import { excerpt, newestSpec, notRepoLine, parseStatus, repoLine } from '../hooks/rules'
+import { excerpt, newestSpec, notRepoLine } from '../hooks/rules'
 
-const STATUS = [
-  '# branch.oid 1c0920c',
-  '# branch.head main',
-  '# branch.upstream origin/main',
-  '# branch.ab +2 -0',
-  '1 .M N... 100644 100644 100644 a b .dev.vars.example',
-  '1 M. N... 100644 100644 100644 a b src/a.ts',
-  '? drafts/',
-].join('\n')
-
-describe('repo line', () => {
-  test('summarizes branch, work and upstream', () => {
-    const s = parseStatus(STATUS)
-    expect(s).toEqual({ branch: 'main', hasUpstream: true, ahead: 2, behind: 0, changed: 2, untracked: 1 })
-    expect(repoLine('zennlogic.com', { name: 'pnpm', where: '' }, s)).toBe(
-      'Repo zennlogic.com (pnpm) · branch main · 2 changed, 1 untracked · 2 ahead of upstream',
-    )
-  })
-  test('names a package manager in a subfolder and a missing upstream', () => {
-    const s = parseStatus('# branch.head chore/agent-scaffold\n')
-    expect(repoLine('benhickman.dev', { name: 'pnpm', where: 'astro' }, s)).toBe(
-      'Repo benhickman.dev (pnpm in astro/) · branch chore/agent-scaffold · clean · no upstream',
-    )
-  })
+describe('notes', () => {
   test('the parent folder lists its repos and the cd rule', () => {
     const line = notRepoLine('Z:\\github_projects', ['agents', 'zennlogic.com'])
     expect(line).toContain('not a git repo')
     expect(line).toContain('agents, zennlogic.com')
     expect(line).toContain('absolute cd')
   })
-})
-
-describe('spec note', () => {
   test('picks the newest status file', () => {
     expect(newestSpec([{ path: 'specs/a.md', mtimeMs: 1 }, { path: 'specs/b/status.md', mtimeMs: 5 }])?.path).toBe('specs/b/status.md')
     expect(newestSpec([])).toBeUndefined()
@@ -46,29 +21,55 @@ describe('spec note', () => {
   })
 })
 
-test('/where runs its git and file checks at once, not one after another', async ($, on) => {
-  let inFlight = 0
-  let most = 0
-  const answers: Record<string, string> = {
-    'rev-parse': 'Z:/r',
-    status: '# branch.head main\n# branch.upstream origin/main\n# branch.ab +0 -0\n',
-    log: 'abc1234 fix: a thing (2 hours ago)',
-  }
-  on('session.cwd', () => ({ value: 'Z:/r' }))
-  on('fs.exists', (_, e) => ({ value: e.path.replace(/\\/g, '/') === 'Z:/r/web/pnpm-lock.yaml' }))
-  on('fs.list', (_, e) =>
-    ({ value: e.path.replace(/\\/g, '/') === 'Z:/r' ? ['api', 'docs', 'web'].map(name => ({ name, kind: 'dir' as const, size: 0, mtimeMs: 0, isLink: false })) : [] }),
-  )
-  on('process.run', async (_, e) => {
-    inFlight++
-    most = Math.max(most, inFlight)
-    for (let k = 0; k < 50; k++) await Promise.resolve()
-    inFlight--
-    return { value: { exitCode: 0, stdout: answers[e.argv[1]] ?? '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
-  })
+const norm = (p: string) => p.replace(/\\/g, '/')
+const entry = (name: string, kind: 'dir' | 'file', mtimeMs = 0) => ({ name, kind, size: 0, mtimeMs, isLink: false })
+const ran = (stdout: string, exitCode = 0) => ({ value: { exitCode, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } })
 
-  const { text } = await $.command.run({ command: 'where', args: '', origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 120 } })
-  expect(text).toContain('Repo r (pnpm in web/) · branch main · clean')
-  expect(text).toContain('abc1234 fix: a thing')
-  expect(most).toBeGreaterThan(1)
+// A repo at Z:/r on main, pnpm in web/, with two spec notes; the newer is b.
+function repo(on: On, gitRuns: string[] = []) {
+  on('session.cwd', () => ({ value: 'Z:/r' }))
+  on('fs.exists', (_, e) => ({ value: norm(e.path) === 'Z:/r/web/pnpm-lock.yaml' }))
+  on('fs.list', (_, e) => {
+    if (norm(e.path) === 'Z:/r') return { value: ['specs', 'web'].map(n => entry(n, 'dir')) }
+    if (norm(e.path) === 'Z:/r/specs') return { value: [entry('a.md', 'file', 1), entry('b', 'dir')] }
+    return { value: [] }
+  })
+  on('fs.stat', (_, e) => {
+    if (norm(e.path) !== 'Z:/r/specs/b/status.md') throw new Error('no such file')
+    return { value: entry('status.md', 'file', 5) }
+  })
+  on('fs.read', (_, e) => ({ value: norm(e.path) === 'Z:/r/specs/b/status.md' ? '# b\n- built, not reviewed' : '# a' }))
+  on('process.run', (_, e) => {
+    gitRuns.push(e.argv.join(' '))
+    return ran('Z:/r\nmain\n')
+  })
+}
+
+const where = { command: 'where', args: '', origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 120 } } as const
+const typed = { text: 'hello', wait: false, origin: { kind: 'composer' } } as const
+
+test('/where shows the repo, package manager, branch and the newest spec note', async ($, on) => {
+  const gitRuns: string[] = []
+  repo(on, gitRuns)
+  const { text } = await $.command.run(where)
+  expect(text).toBe('r · pnpm in web/ · main\n\nLatest spec, specs/b/status.md:\n# b\n- built, not reviewed')
+  expect(gitRuns).toEqual(['git rev-parse --show-toplevel --abbrev-ref HEAD']) // no git status, no git log
+})
+
+test('the first typed prompt carries the newest spec note, and no later one does', async ($, on) => {
+  repo(on)
+  on('prompt.submit', (_, e) => ({ text: e.text, context: e.context }))
+  const first = await $.prompt.submit(typed)
+  expect(first.context).toEqual(['session-context:\nLatest spec, specs/b/status.md:\n# b\n- built, not reviewed'])
+  const second = await $.prompt.submit(typed)
+  expect(second.context ?? []).toEqual([])
+})
+
+test('outside a repo, /where names the repos in the folder and the cd rule', async ($, on) => {
+  on('session.cwd', () => ({ value: 'Z:/p' }))
+  on('process.run', () => ran('', 128))
+  on('fs.list', () => ({ value: [entry('agents', 'dir'), entry('notes', 'dir'), entry('.cache', 'dir')] }))
+  on('fs.exists', (_, e) => ({ value: norm(e.path) === 'Z:/p/agents/.git' }))
+  const { text } = await $.command.run(where)
+  expect(text).toContain('Folder Z:/p is not a git repo. It holds 1 repos (agents).')
 })
