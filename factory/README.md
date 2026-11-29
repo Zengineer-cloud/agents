@@ -42,8 +42,8 @@ Every stage reads and writes `specs/<slug>/` in the target repo:
 | `test-author` | agent | writes the failing acceptance tests from the ACs only |
 | `verifier` | agent | read-only: runs the checks, maps each AC to evidence, finds weakened tests |
 | `factory-review` | workflow | five read-only review lenses, then one skeptic per finding, which marks its verdict ran, traced or argued |
-| `test-lock` | hook | asks the user before an edit to a locked acceptance test (`specs/<slug>/tests.lock`) during build, review and ship; denies it in an unattended run |
-| `evals/` | plugin evals | cases that check the stage skills behave: quick fixes skip the factory, grill asks one question at a time, spec stops at the gate, build refuses an unapproved spec, an unattended run prints its launch lines and refuses a spec that is not approved |
+| `test-lock` | hook | asks the user before an edit to a locked acceptance test (`specs/<slug>/tests.lock`) during build, review and ship |
+| `evals/` | plugin evals | cases that check the stage skills behave: quick fixes skip the factory, grill asks one question at a time, spec stops at the gate, build refuses an unapproved spec |
 
 ## Design choices
 
@@ -82,26 +82,6 @@ Every stage reads and writes `specs/<slug>/` in the target repo:
   the user says yes. The user merges a medium or high one after reading the
   PR. No second reviewer is asked for: the factory fits one developer.
   The target repo's `REVIEW.md` sets what every review reports and skips.
-- **Unattended runs are opt-in.** After spec approval, `/factory` can print a
-  `/goal` line (in session, auto mode) or a headless `claude -p` command with
-  a cost cap. Build and review then run without questions. Anything that
-  would need a person parks the run. It ends at a reviewed local branch, and
-  ship stays attended.
-  WARNING: on native Windows an unattended run has no OS sandbox, because the
-  sandbox supports only macOS, Linux and WSL2. The permission rules and auto
-  mode are then the only limits. Use WSL2, a dev container, or a cloud
-  session for a run you do not watch.
-- **A cloud session is the safest place for a long run.** It gets its own
-  machine and a fresh checkout, so `.env`, SSH keys and tokens that are not in
-  git are not there, even for hooks and MCP servers outside the sandbox. It
-  keeps running when the laptop closes. Before the first run, set up the
-  environment at claude.ai/code: network access (package registries and
-  GitHub by default), network secrets for API keys (the proxy adds them, the
-  model never sees them), and a setup script. A `SessionStart` hook in the
-  repo's `.claude/settings.json` also runs there. What leaves the machine
-  stays: the repo's deny and ask rules come with the checkout, and the branch
-  reaches you only when it is pushed. Check that the factory plugin loads in
-  that session before you rely on it.
 - **One set of rules.** The rules against filler, hidden failures, silenced
   checkers and tests that prove nothing live in the target repo's AGENTS.md
   (Conventions, Tests, Language notes). The builder, the test-author, the
