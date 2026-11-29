@@ -51,7 +51,7 @@ median time to merge falling from 11.2 h to 3.1 h over 17,200 PRs.
 | Deterministic steps between agent loops; cap CI retries at 2 | build and ship "two tries, then ask" |
 | Isolation per task | `[P]` tasks in worktrees |
 | Risk-tiered review | `Risk` in requirements, review scales to it |
-| Progress file and startup ritual | `status.md` "Where to resume", session-context mod |
+| Progress file and startup ritual | `status.md` "Where to resume", `guard` mod |
 | Turn each mistake into a rule or check (the ratchet) | Lessons step in ship |
 
 ### Failure modes and the answer here

@@ -197,17 +197,13 @@ the secret on it, stops a script that opens the file while it runs.
 ## User-level mods
 
 `mods/` holds Claude Code mods that load into every session on the machine,
-whatever repo it runs in, the Desktop Code tab included. Each one fixes friction
+whatever repo it runs in, the Desktop Code tab included. Both fix friction
 that kept repeating across real sessions:
 
 | Mod | In short |
 | :- | :- |
-| `shell-sense` | Denies shell commands that are certain to fail on Windows, and says what works instead. |
-| `package-gate` | Asks you before any package install, with a registry link per package. |
-| `secret-shield` | Keeps secret files and token values out of shell reads and the transcript. |
-| `repo-lock` | Denies dependency changes with the wrong package manager or from the wrong folder. |
-| `context-meter` | A band above the prompt: context fill against quality marks (amber from 200k tokens, red from 350k), prompt cache figures, rate limits, and model and effort switchers. |
-| `session-context` | Tells Claude the repo, branch and uncommitted work with each prompt. |
+| `guard` | One mod for tool calls. Denies shell commands that are certain to fail on Windows, asks before any package install, keeps secret files and token values out of shell reads and the transcript, and denies dependency changes with the wrong package manager or from the wrong folder. Shows `repo · package manager · branch` and adds `/where`. |
+| `context-meter` | A band above the prompt: context fill in tokens against two quality marks (amber from 200k, red from 350k). A manual handoff on the Handoff button or `/handoff`: a state doc, `/clear`, the doc read back. |
 
 Setup, the full behaviour of each, and how to work on them:
 [mods/README.md](mods/README.md).

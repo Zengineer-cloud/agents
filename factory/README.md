@@ -27,7 +27,7 @@ Every stage reads and writes `specs/<slug>/` in the target repo:
 | `status.md` | every stage | `stage:`, branch, PR, preview, decisions, log, lessons |
 
 `status.md` is the handoff: a fresh session reads it and continues. The
-`session-context` mod already shows the newest one at session start.
+`guard` mod already shows the newest one on the first prompt of a session.
 
 ## What is in the plugin
 
