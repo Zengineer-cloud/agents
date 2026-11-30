@@ -211,7 +211,8 @@ the secret on it, stops a script that opens the file while it runs.
   beta), a thread starts with each repo's `CLAUDE.md`, and through it
   `AGENTS.md`, but not with the hooks, permission rules, or `env` in
   `.claude/settings.json`. The deny and ask rules and the checks hook don't
-  run there, and threads work in auto mode. What holds is `AGENTS.md`, the
+  run there, and threads work in auto mode. `CLAUDE.md` tells a thread to run
+  the verify commands itself, but nothing enforces that. What holds is `AGENTS.md`, the
   cloud environment, and the CI workflow, so make that job a required check
   before you hand the repo to threads
   ([docs](https://code.claude.com/docs/en/claude-projects)).

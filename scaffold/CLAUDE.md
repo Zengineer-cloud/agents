@@ -7,7 +7,8 @@
   it runs the task commands, and a failure keeps the task open. When you finish a
   turn in which you edited files, it runs the verify commands (tests, typecheck).
   All three live in `.claude/hooks/checks.json`. If a check reports problems, fix them; don't work
-  around the hook.
+  around the hook. Hooks don't run in a Claude Code Project thread. There, run
+  `node .claude/hooks/checks.mjs ci` yourself before you report work as done.
 - **Edit files with Edit or Write.** The format hook and the diff view only see those
   tools. Don't patch source with inline `python`, `node -e`, or `sed` scripts; for a
   large mechanical change, write the script to a file first and run it.
