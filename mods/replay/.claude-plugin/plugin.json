@@ -1,0 +1,7 @@
+{
+  "name": "replay",
+  "version": "0.1.0",
+  "author": { "name": "zennlogic" },
+  "description": "Records the file edits of a turn and lets you step through them one diff at a time: a hint above the prompt after a turn with edits, a pane with Prev and Next, and /replay. It only watches; it never blocks or changes an edit.",
+  "types": "./types/index.d.ts"
+}
