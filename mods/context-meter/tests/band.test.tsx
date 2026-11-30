@@ -3,10 +3,10 @@ import { expect, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 
 // A 200k window: the marks are 70k (fading) and 100k (dumb zone, where the Handoff button turns solid).
-const usage = (percent: number): SessionUsage => ({
+const usage = (percent: number, rateLimits: SessionUsage['rateLimits'] = []): SessionUsage => ({
   startedAt: 0,
   context: { tokens: percent * 2000, window: 200_000, percent },
-  rateLimits: [],
+  rateLimits,
 })
 
 // Claude Code 2.1.330 requires `isCollapsed`; older declarations do not know it.
@@ -53,11 +53,14 @@ const answer = (on: On, percent: number) => {
     failReadBack: false,
     // The fill the session reports; a test moves it.
     percent,
+    // The rate-limit windows the session reports; none off a subscription.
+    limits: [] as SessionUsage['rateLimits'],
     // The plugin's store, which outlives a session and is shared by every session.
     store: new Map<string, unknown>(),
   }
-  on('session.usage', () => ({ value: usage(seen.percent) }))
+  on('session.usage', () => ({ value: usage(seen.percent, seen.limits) }))
   on('session.start', (_$, e) => ({ cwd: e.cwd }))
+  on('session.measure', (_$, e) => ({ changed: e.changed }))
   const { store } = seen
   on('store.get', (_$, e) => ({ value: store.get(e.key) }))
   on('store.set', (_$, e) => {
@@ -149,6 +152,48 @@ test('desktop draws a thin strip and one zone line, the terminal a text row with
   expect(await term.find({ type: 'Text', text: /^dumb zone$/ })).toBeDefined()
   expect(await term.find({ type: 'Text', text: /120k\/200k/ })).toBeDefined()
   await term.unmount()
+})
+
+test('each rate limit shows its percent, with its reset where the band has room', async ($, on) => {
+  const seen = answer(on, 20)
+  seen.limits = [
+    { kind: 'five_hour', percentUsed: 41.6, resetsAt: '2026-10-06T12:10:00Z' },
+    { kind: 'seven_day', percentUsed: 92 },
+  ]
+  await $.session.start({ cwd: '.', surface: 'desktop', isInteractive: true })
+
+  const desk = await $.ui.mount({ ...BAND, surface: 'desktop', props: props() })
+  expect(await desk.find({ type: 'Text', text: /^5h 42% · resets in 2h 10m$/ })).toBeDefined()
+  expect(await desk.find({ type: 'Text', text: /^7d 92%$/ })).toBeDefined()
+  // Close to the cap: the figure takes the error color, and stays text.
+  expect((await desk.find({ type: 'Text', text: /^92%$/ }))?.props.color).toBe('error')
+  expect((await desk.find({ type: 'Text', text: /^42%$/ }))?.props.color).toBeUndefined()
+  await desk.unmount()
+
+  const term = await $.ui.mount({ ...BAND, surface: 'terminal', props: props() })
+  expect(await term.find({ type: 'Text', text: /40k\/200k.* · 5h 42% · 7d 92%$/ })).toBeDefined()
+  await term.unmount()
+})
+
+test('a limit that moves between tool calls redraws on the measurement', async ($, on) => {
+  const seen = answer(on, 20)
+  seen.limits = [{ kind: 'five_hour', percentUsed: 10 }]
+  await $.session.start({ cwd: '.', surface: 'desktop', isInteractive: true })
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal', props: props() })
+  expect(await ui.find({ type: 'Text', text: / · 5h 10%$/ })).toBeDefined()
+  seen.limits = [{ kind: 'five_hour', percentUsed: 11 }]
+  await $.session.measure({ ...usage(20, seen.limits), changed: ['rateLimits'] })
+  await settle()
+  expect(await ui.find({ type: 'Text', text: / · 5h 11%$/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('off a subscription the band shows no limits', async ($, on) => {
+  answer(on, 20)
+  await $.session.start({ cwd: '.', surface: 'desktop', isInteractive: true })
+  const desk = await $.ui.mount({ ...BAND, surface: 'desktop', props: props() })
+  expect(await desk.find({ type: 'Text', text: /5h|7d/ })).toBeUndefined()
+  await desk.unmount()
 })
 
 test('the zones follow tokens: 70k on a 200k window is already fading', async ($, on) => {

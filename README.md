@@ -233,7 +233,7 @@ that kept repeating across real sessions:
 | Mod | In short |
 | :- | :- |
 | `guard` | One mod for tool calls. Denies shell commands that are certain to fail on Windows, asks before any package install, keeps secret files and token values out of shell reads and the transcript, and denies dependency changes with the wrong package manager or from the wrong folder. Shows `repo · package manager · branch` and adds `/where`. |
-| `context-meter` | A band above the prompt: context fill in tokens against two quality marks (amber from 200k, red from 350k). A manual handoff on the Handoff button or `/handoff`: a state doc, `/clear`, the doc read back. |
+| `context-meter` | A band above the prompt: context fill in tokens against two quality marks (amber from 200k, red from 350k), and the percent used of each rate limit window (5 hour, 7 day). A manual handoff on the Handoff button or `/handoff`: a state doc, `/clear`, the doc read back. |
 
 Setup, the full behaviour of each, and how to work on them:
 [mods/README.md](mods/README.md).

@@ -14,6 +14,8 @@ import {
   handoffPath,
   handoffPrompt,
   lastDelta,
+  limitLevel,
+  limitRow,
   marks,
   readPrompt,
   signed,
@@ -53,10 +55,11 @@ const SOON_AFTER_MS = 10 * 60_000
 const quietly = (p: Promise<unknown>) => p.catch(() => undefined)
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err))
 
-// The context fill, cheap enough for every tool call. `tokensHint` stands in
-// when the engine has no count yet (right after a compaction).
+// The context fill and the rate limits, cheap enough for every tool call.
+// `tokensHint` stands in when the engine has no count yet (right after a compaction).
 async function refresh($: EngineInterface, isTurnEnd: boolean, tokensHint?: number) {
   const usage = await $.session.usage()
+  const limits = usage.rateLimits.map(l => ({ kind: l.kind, percent: l.percentUsed, resetsAt: l.resetsAt }))
   // Always the model's full window: the percent is a share of it, whatever
   // window the session happens to compact at.
   const { window } = usage.context
@@ -69,7 +72,7 @@ async function refresh($: EngineInterface, isTurnEnd: boolean, tokensHint?: numb
       history.push(tokens)
       if (history.length > 12) history.shift()
     }
-    return { tokens: tokens ?? 0, window, percent: percent ?? 0, history }
+    return { tokens: tokens ?? 0, window, percent: percent ?? 0, history, limits }
   })
   if (tokens === undefined || percent === undefined) return
   const m = marks(window)
@@ -206,6 +209,14 @@ export const register: Register = on => {
     return result
   })
 
+  // The engine pushes a measurement when a rate-limit window moves a whole
+  // point, so the limits refill after a reset without waiting for a tool call.
+  on('session.measure', async ($, e, next) => {
+    const result = await next(e)
+    if (e.changed.includes('rateLimits')) void quietly(refresh($, false))
+    return result
+  })
+
   // The person's own prompt while a handoff runs: the doc is already written, so
   // Claude adds what this exchange changes. In a session that `/clear` started
   // without finishing the read-back, the first prompt carries the read-back.
@@ -292,6 +303,10 @@ export const register: Register = on => {
     // The zone as a colored shape and a plain word: the word carries the
     // meaning, so it keeps the text color's contrast in every theme.
     const glyph = <Text color={color}>{zoneGlyph(zone)}</Text>
+    // The account's rate limits: each window's name and percent, and where
+    // there is room, its reset. The figure is text; the color only adds to it.
+    const now = await $.clock.now()
+    const limits = (m.limits ?? []).map(l => limitRow(l, now))
 
     // Where the surface draws images, two quiet lines: the figures as text with
     // a thin bar, and under them the zone and trend with Handoff at the right.
@@ -314,6 +329,16 @@ export const register: Register = on => {
             })}
           />
           <Text bold>{`${m.percent}%`}</Text>
+          {limits.map(l => {
+            const level = limitLevel(l.percent)
+            return (
+              <Text key={`limit-${l.name}`}>
+                <Text dimColor>{`${l.name} `}</Text>
+                <Text bold {...(level ? { color: level } : {})}>{`${l.percent}%`}</Text>
+                <Text dimColor>{l.reset ? ` · ${l.reset}` : ''}</Text>
+              </Text>
+            )
+          })}
         </Box>
         <Box flexDirection="row" justifyContent="space-between" alignItems="center" gap={2}>
           <Text>
@@ -336,6 +361,7 @@ export const register: Register = on => {
         <Text dimColor>
           {compact(m.tokens)}/{compact(m.window)}
           {trend ? ` · ${trend}` : ''}
+          {limits.map(l => ` · ${l.name} ${l.percent}%`).join('')}
         </Text>
         {handoffButton}
       </Box>

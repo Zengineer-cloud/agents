@@ -64,6 +64,45 @@ export function turnsLeft(tokens: number, limit: number, growth: number | undefi
   return Math.max(0, Math.floor((limit - tokens) / growth))
 }
 
+// ── the rate limits ───────────────────────────────────────────────────────────
+
+export type Limit = { kind: string; percent: number; resetsAt?: string }
+
+// `five_hour` is `5h`, `seven_day` is `7d`, `spend_limit` is `spend`. A kind this
+// file does not know keeps its own words, so a new window still shows.
+export const limitName = (kind: string) =>
+  kind
+    .replace(/^five_hour/, '5h')
+    .replace(/^seven_day/, '7d')
+    .replace(/^spend_limit$/, 'spend')
+    .replace(/_/g, ' ')
+
+// "in 2h 10m" for a reset within a day, else the weekday.
+export function resetIn(iso: string | undefined, now: number): string | undefined {
+  if (iso === undefined) return undefined
+  const at = Date.parse(iso)
+  if (Number.isNaN(at)) return undefined
+  const mins = Math.max(0, Math.round((at - now) / 60_000))
+  if (mins < 60) return `in ${mins}m`
+  if (mins < 24 * 60) return `in ${Math.floor(mins / 60)}h ${mins % 60}m`
+  return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(at).getDay()]
+}
+
+// One limit as the band shows it. The engine's figure only moves on a response,
+// so a window whose reset time has passed still carries the old percent while
+// the session sits idle: show it as a fresh window until the next reading.
+export function limitRow(l: Limit, now: number): { name: string; percent: number; reset?: string } {
+  const name = limitName(l.kind)
+  const at = l.resetsAt === undefined ? NaN : Date.parse(l.resetsAt)
+  if (!Number.isNaN(at) && at <= now) return { name, percent: 0, reset: 'reset just now' }
+  const percent = Math.round(l.percent)
+  const reset = resetIn(l.resetsAt, now)
+  return reset === undefined ? { name, percent } : { name, percent, reset: `resets ${reset}` }
+}
+
+// A limit's color: it only matters close to the cap.
+export const limitLevel = (percent: number) => (percent >= 90 ? 'error' : percent >= 75 ? 'warning' : undefined)
+
 // ── the bar ───────────────────────────────────────────────────────────────────
 
 // Every figure and name on the band is real text, which the surface sizes,

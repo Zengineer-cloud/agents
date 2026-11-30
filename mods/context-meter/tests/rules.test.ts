@@ -12,8 +12,12 @@ import {
   handoffPath,
   handoffPrompt,
   lastDelta,
+  limitLevel,
+  limitName,
+  limitRow,
   marks,
   readPrompt,
+  resetIn,
   signed,
   stageOf,
   turnsLeft,
@@ -113,6 +117,41 @@ describe('estimates', () => {
   })
   test('a sliver of use still shows one cell', () => {
     expect(gauge(100, 200_000, 10)).toEqual({ filled: '█', empty: '░'.repeat(9) })
+  })
+})
+
+describe('limits', () => {
+  const now = Date.parse('2026-10-06T10:00:00Z')
+  test('a known window gets a short name, an unknown one keeps its words', () => {
+    expect(limitName('five_hour')).toBe('5h')
+    expect(limitName('seven_day')).toBe('7d')
+    expect(limitName('spend_limit')).toBe('spend')
+    expect(limitName('seven_day_fable')).toBe('7d fable')
+    expect(limitName('monthly')).toBe('monthly')
+  })
+  test('a reset within a day reads as hours and minutes', () => {
+    expect(resetIn('2026-10-06T12:10:00Z', now)).toBe('in 2h 10m')
+    expect(resetIn('2026-10-06T10:20:00Z', now)).toBe('in 20m')
+    expect(resetIn(undefined, now)).toBeUndefined()
+    expect(resetIn('not a date', now)).toBeUndefined()
+  })
+  test('a limit whose reset time has passed reads as a fresh window', () => {
+    expect(limitRow({ kind: 'five_hour', percent: 60, resetsAt: '2026-10-06T09:59:00Z' }, now)).toEqual({
+      name: '5h',
+      percent: 0,
+      reset: 'reset just now',
+    })
+    expect(limitRow({ kind: 'five_hour', percent: 41.6, resetsAt: '2026-10-06T10:20:00Z' }, now)).toEqual({
+      name: '5h',
+      percent: 42,
+      reset: 'resets in 20m',
+    })
+    expect(limitRow({ kind: 'seven_day', percent: 57 }, now)).toEqual({ name: '7d', percent: 57 })
+  })
+  test('a limit takes a color only close to the cap', () => {
+    expect(limitLevel(74)).toBeUndefined()
+    expect(limitLevel(75)).toBe('warning')
+    expect(limitLevel(90)).toBe('error')
   })
 })
 
