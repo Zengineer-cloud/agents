@@ -115,6 +115,27 @@ step before "Run checks". Make the job a required check on the main branch.
 Then Auto-fix can send Claude back when it fails, and GitHub auto-merge can wait
 for it.
 
+### 6. Set up the cloud environment
+
+A cloud session runs on its own machine from a fresh clone. It gets what you
+committed and nothing else: no `.env`, no SSH keys, no user settings. In a
+session with one repository, `.claude/settings.json` is part of the clone, so
+the deny and ask rules and the checks hook apply there too.
+
+The rest lives in the environment, not in the repo. Open the environment's
+settings at claude.ai/code and fill in three rows
+([docs](https://code.claude.com/docs/en/cloud-environments)):
+
+- **Setup script**: the Install command from `AGENTS.md`, plus any toolchain
+  the checks need. Its result is cached only when it finishes in about five
+  minutes.
+- **Network access**: a new environment starts at Limited, which reaches
+  package registries, GitHub, and cloud SDKs. List every other host your tests
+  or build call under **Allowed domains**, one per line.
+- **Network secrets**: an API key the session needs while it runs. Anthropic's
+  proxy adds the key to requests for the hosts you list, so the key itself
+  stays outside the machine.
+
 ## How the guardrails work
 
 | Layer | What it covers |
@@ -186,6 +207,14 @@ the secret on it, stops a script that opens the file while it runs.
 - **The sandbox doesn't run on native Windows.** Use WSL2, a dev container, or
   a cloud session there if you need real isolation. A cloud session runs on its
   own machine with a fresh checkout, so secrets that aren't in git aren't there.
+- **Project threads skip `settings.json`.** In a Claude Code Project (public
+  beta), a thread starts with each repo's `CLAUDE.md`, and through it
+  `AGENTS.md`, but not with the hooks, permission rules, or `env` in
+  `.claude/settings.json`. The deny and ask rules and the checks hook don't
+  run there, and threads work in auto mode. What holds is `AGENTS.md`, the
+  cloud environment, and the CI workflow, so make that job a required check
+  before you hand the repo to threads
+  ([docs](https://code.claude.com/docs/en/claude-projects)).
 - **`*.pem` and `*.key` are denied wholesale.** Delete those two lines from
   `settings.json` if your repo keeps non-secret files with those extensions.
 - **A bare file name in a rule matches in every subfolder,** and a `Read` deny
