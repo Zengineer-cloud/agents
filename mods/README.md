@@ -5,9 +5,9 @@ session on this machine, whatever repo it runs in. The scaffold (`../scaffold`)
 sets each repo's rules; these mods fix the friction that repeats across all of
 them. Each rule came out of an audit of 65 real sessions (2026-07 to 2026-10).
 
-There are three mods. `guard` holds every rule on tool calls; its rows below are
+There are four mods. `guard` holds every rule on tool calls; its rows below are
 its five parts. `context-meter` is the context band. `replay` steps through the
-edits of a turn.
+edits of a turn. `progress` shows the tasks, the factory stage and the agents.
 
 | Mod | What it does | Why |
 | :- | :- | :- |
@@ -18,6 +18,7 @@ edits of a turn.
 | `guard`: loss | Before a command destroys work, measures what would go and asks you with the list. Covers `git reset --hard`, a `git checkout`, `restore` or forced `switch` that overwrites changes, `git clean`, a forced push, and a recursive delete (`rm -rf`, `Remove-Item -Recurse`, `rd /s`), in both shells. Git does the measuring with calls that only read: `git status --porcelain`, `git clean -n` and `git log`. No loss, no question: a reset in a clean tree, or a delete of files a commit still holds, runs as normal. A delete of a folder with `.git` in it names the whole repository. Not measured: a delete outside a repo, a path built from a variable, and ignored files such as `node_modules`. Where a repo's `ask` rules cover the same command you answer twice, here and at the permission prompt. | The permission prompt shows the command, not what it destroys. The idea is Anthropic's Blast Radius sample, which hooks only the Bash tool and needs `bash`, `find` and `du` |
 | `context-meter` | A band above the prompt that shows context fill in tokens against two quality marks: amber from 200k ("quality fading") and red from 350k ("dumb zone"). Each mark is the smaller of that count and a share of the window (35%, 50%), with one toast per mark and a shape (● ▲ ■) beside each zone name, so nothing depends on color alone. Beside the fill it shows each rate limit window the account reports (5 hour, 7 day) as a percent, amber from 75 and red from 90, with the reset time where the surface has room. The Handoff button or `/handoff` starts a handoff, never the mod itself: Claude writes a state doc to `.claude/handoff/`, the session runs `/clear` (or `/compact` where `/clear` is refused), and Claude reads the doc back and waits. | Long sessions that drifted into poor answers, cost, or compaction loops |
 | `replay` | Records each Edit and Write that ran in a turn, and lets you step through them one diff at a time. After a turn with edits, one dim row above the prompt says how many there were, with a Replay button; the row goes when the next turn starts. The button or `/replay` opens a pane with the step, its file, its added and removed line counts, the diff as the engine's own diff view, and Prev, Next and Close. An Edit is drawn against the whole file, so the hunk carries its real line numbers. Where no surface places the pane, the band draws the step. It only watches: it never blocks, changes or delays an edit, a denied or failed edit is not a step, and nothing opens by itself. A step keeps 200 diff lines and a turn 100 steps. Edits made from the shell are not seen. | A long turn's edits read in order, one at a time. The idea is Anthropic's Replay Theater sample |
+| `progress` | One row above the prompt while work is in progress, and no row otherwise. It shows the factory spec that is not done (`specs/<slug>`, its `stage:` and the checkboxes of its `tasks.md`), a bar with the count of the session's task list and the current task, and how many agents run. The Details button or `/progress` opens a pane with every task and every subagent or teammate: its name, model, state, running time, latest progress summary and a bar of its context fill. Each state has a mark (✓ ▸ ○ ● ✕), so nothing depends on color. The task list comes from the calls to `TodoWrite`, `TaskCreate` and `TaskUpdate` in the main loop; the agents from the engine's own list, read again when one starts or reports, at the end of a turn, and every 5 seconds while one runs. A finished task list and finished agents go when the next request starts. Where no surface places the pane, the band draws the list. It only watches. Not seen: a workflow's agents, which the engine's list leaves out, and the Desktop app's own task list. The spec is looked for under the session folder. | "What is it doing, and how far along is it?" during long turns and factory builds. The idea is the Savvy Progress mod, without its own report tools |
 
 Rules are deliberately narrow: a deny names the fix, so the next try works.
 A rule that only repeats what Claude Code already does or says is cut.
@@ -33,7 +34,7 @@ loads the factory plugin (`../factory`) the same way:
 ```json
 {
   "env": {
-    "CLAUDE_CODE_PLUGIN_DIRS": "Z:/github_projects/agents/mods/guard;Z:/github_projects/agents/mods/context-meter;Z:/github_projects/agents/mods/replay;Z:/github_projects/agents/factory",
+    "CLAUDE_CODE_PLUGIN_DIRS": "Z:/github_projects/agents/mods/guard;Z:/github_projects/agents/mods/context-meter;Z:/github_projects/agents/mods/replay;Z:/github_projects/agents/mods/progress;Z:/github_projects/agents/factory",
     "CLAUDE_CODE_PLUGIN_DIR_WATCH": "1"
   }
 }
@@ -47,7 +48,7 @@ list when you add it.
 Desktop app's included, reload a mod when you save it. Without it, an edit
 reaches new sessions only.
 
-For one session only: `claude --plugin-dir mods/guard --plugin-dir mods/context-meter --plugin-dir mods/replay`.
+For one session only: `claude --plugin-dir mods/guard --plugin-dir mods/context-meter --plugin-dir mods/replay --plugin-dir mods/progress`.
 
 ## Work on them
 

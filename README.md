@@ -235,6 +235,7 @@ that kept repeating across real sessions:
 | `guard` | One mod for tool calls. Denies shell commands that are certain to fail on Windows, asks before any package install, keeps secret files and token values out of shell reads and the transcript, denies dependency changes with the wrong package manager or from the wrong folder, and asks with a list of what would be lost before a reset, clean, forced push or recursive delete destroys work. Shows `repo · package manager · branch` and adds `/where`. |
 | `context-meter` | A band above the prompt: context fill in tokens against two quality marks (amber from 200k, red from 350k), and the percent used of each rate limit window (5 hour, 7 day). A manual handoff on the Handoff button or `/handoff`: a state doc, `/clear`, the doc read back. |
 | `replay` | Records the file edits of a turn and lets you step through them one diff at a time, from a Replay button above the prompt or `/replay`. It only watches. |
+| `progress` | A row above the prompt while work is in progress: the factory stage, a bar for the task list, and the number of running agents. A pane, or `/progress`, lists each task and each agent with its model, state, time and context fill. It only watches. |
 
 Setup, the full behaviour of each, and how to work on them:
 [mods/README.md](mods/README.md).

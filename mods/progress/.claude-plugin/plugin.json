@@ -1,0 +1,7 @@
+{
+  "name": "progress",
+  "version": "0.1.0",
+  "author": { "name": "zennlogic" },
+  "description": "Shows work in progress: one row above the prompt with the task count, the factory stage and the number of running agents, and a pane (or /progress) that lists each task and each agent with its model, state, time and context fill. It only watches.",
+  "types": "./types/index.d.ts"
+}
