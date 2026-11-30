@@ -5,6 +5,9 @@ export type Meter = {
   percent: number
   // Tokens after each main-loop turn, newest last.
   history: number[]
+  // The rate-limit windows of the last reading; empty off a subscription.
+  // Optional: a meter kept from before this field has none.
+  limits?: { kind: string; percent: number; resetsAt?: string }[]
 }
 
 // A handoff in progress: queued for the end of the turn, the doc being written,
