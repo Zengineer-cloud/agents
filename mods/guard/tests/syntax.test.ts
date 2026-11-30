@@ -9,6 +9,14 @@ describe('bash', () => {
     expect(kind(bash(`python - <<'EOF'\nopen('a.txt','w').write('x')\nEOF`))).toBe('deny')
     expect(kind(bash(`node -e "require('fs').writeFileSync('a','b')"`))).toBe('deny')
   })
+  test('allows inline scripts that write to a temp folder', () => {
+    expect(kind(bash(`node -e "require('fs').writeFileSync(process.argv[1],'x')" "$TEMP/body.md"`))).toBe('pass')
+    expect(kind(bash(`python -c "open('/tmp/out.txt','w').write('x')"`))).toBe('pass')
+    expect(
+      kind(bash(`node -e "require('fs').writeFileSync('C:/Users/me/AppData/Local/Temp/s/scratchpad/a.md','x')"`)),
+    ).toBe('pass')
+    expect(kind(bash(`node -e "require('fs').writeFileSync('src/tmp/a.js','b')"`))).toBe('deny')
+  })
   test('allows inline scripts that only read', () => {
     expect(kind(bash(`node -e "console.log(require('./package.json').version)"`))).toBe('pass')
     expect(kind(bash(`python -c "import sys; print(sys.version)"`))).toBe('pass')
@@ -54,6 +62,7 @@ describe('cost', () => {
       () => powershell("git commit -m @'\n".repeat(n)),
       () => bash(' tar a'.repeat(n)),
       () => bash('node -e x ' + 'open(a,'.repeat(n)),
+      () => bash('node -e writeFileSync ' + 'AppData//'.repeat(n)),
     ]) {
       const start = performance.now()
       run()
