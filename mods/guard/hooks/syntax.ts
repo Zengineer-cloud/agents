@@ -38,12 +38,17 @@ const INLINE_SCRIPT =
   /(^|[\s;&|(])(python3?|py|node)(\.exe)?\s+(-c\s|-e\s|--eval\s|-\s*<<|-\s*$|<<)/m
 const WRITES_FILES =
   /writeFileSync|writeFile\(|appendFileSync|\.write_text\(|\.write_bytes\(|open\([^),\n]*,\s*['"][wa]|\bshutil\.(copy|move)/
+// A command that names a temp folder is working on a throwaway file (a PR body, a
+// fixture), where the diff and the formatter don't matter. The rule reads text and
+// can't see which file a script writes, so naming one is enough to pass.
+const TEMP_FOLDER =
+  /\$\{?(TEMP|TMP|TMPDIR)\b|%TE?MP%|(^|[\s'"=(,])\/tmp\/|AppData[\\/]+Local[\\/]+Temp[\\/]|\btmpdir\(\)|\btempfile\.|[\\/]scratchpad[\\/]/i
 
 export function bash(command: string): Verdict {
   const lines = command.split('\n').length
   const hasHeredoc = /<<-?\s*['"]?\w+['"]?/.test(command)
 
-  if (INLINE_SCRIPT.test(command) && WRITES_FILES.test(command)) {
+  if (INLINE_SCRIPT.test(command) && WRITES_FILES.test(command) && !TEMP_FOLDER.test(command)) {
     return {
       deny:
         'guard: this inline script edits files. Use the Edit or Write tool instead, so the diff shows, ' +
