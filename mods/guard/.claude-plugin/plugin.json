@@ -1,7 +1,7 @@
 {
   "name": "guard",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "author": { "name": "zennlogic" },
-  "description": "Stops shell mistakes that are certain to fail on Windows, asks before any package install, keeps secret files and token values out of the transcript, blocks the wrong package manager, and shows repo, package manager and branch. Adds /where.",
+  "description": "Stops shell mistakes that are certain to fail on Windows, asks before any package install, keeps secret files and token values out of the transcript, blocks the wrong package manager, asks with a list of what would be lost before a command destroys work, and shows repo, package manager and branch. Adds /where.",
   "types": "./types/index.d.ts"
 }

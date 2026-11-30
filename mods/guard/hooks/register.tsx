@@ -1,6 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, ToolCallResult } from 'claude-code'
 
+import { LOOKS_DESTRUCTIVE, type Loss, type Risk, cleaned, deleted, discarded, dropped, hasGlob, locate, question, refusal, resolve, risks, wholeRepos } from './loss'
 import { type SpecFile, excerpt, newestSpec, notRepoLine } from './notes'
 import { LOOKS_LIKE_INSTALL, type Pkg, fromCommand, fromManifestEdit, isManifest } from './packages'
 import { CHANGES_BRANCH, LOCKFILES, type Pm, ancestors, join, pmCalls, verdict, winPath } from './repo'
@@ -181,7 +182,74 @@ async function gitDeny($: EngineInterface, command: string): Promise<string | un
   return undefined
 }
 
-// ── shell commands: every rule, cheapest first, the question to the user last ──
+// ── loss: ask before a command destroys work ──────────────────────────────────
+const RUN = 'Run it'
+const CANCEL = "Don't run"
+const MAX_RISKS = 4
+const MAX_CHILDREN = 50
+
+// A folder in no repo may hold repos one level down (the parent Z:\github_projects).
+async function reposUnder($: EngineInterface, path: string): Promise<string[]> {
+  const entries = await $.fs.list(path).catch(() => [])
+  const dirs = entries.filter(x => x.kind === 'dir').slice(0, MAX_CHILDREN)
+  const isRepo = await Promise.all(dirs.map(d => $.fs.exists(`${path}/${d.name}/.git`).catch(() => false)))
+  return dirs.filter((_, i) => isRepo[i]).map(d => `${path}/${d.name}`)
+}
+
+// What git says the call would take. Every git call here only reads; a call that
+// fails (not a repo, no upstream) measures nothing, and the command runs.
+async function measure($: EngineInterface, cwd: string, risk: Risk): Promise<Loss[]> {
+  const dir = risk.dir === undefined ? winPath(cwd) : join(cwd, risk.dir)
+  if (risk.kind === 'discard') {
+    const paths = risk.paths.length ? ['--', ...risk.paths] : []
+    return discarded(risk.label, (await git($, dir, ['status', '--porcelain', '--untracked-files=no', ...paths])) ?? '', risk.staged)
+  }
+  if (risk.kind === 'clean') return cleaned(risk.label, (await git($, dir, ['clean', '-n', ...risk.args])) ?? '')
+  if (risk.kind === 'push') {
+    const upstream = (await git($, dir, ['rev-parse', '--abbrev-ref', '@{u}']))?.trim()
+    const found = await Promise.all(
+      risk.refs.map(async ({ src, ref = upstream }) =>
+        ref ? dropped(risk.label, ref, (await git($, dir, ['log', '--oneline', '--no-decorate', '--end-of-options', `${src}..${ref}`])) ?? '') : [],
+      ),
+    )
+    return found.flat()
+  }
+  const repos: string[] = []
+  const statuses: string[] = []
+  await Promise.all(
+    risk.targets.map(async target => {
+      const path = resolve(dir, target)
+      if (!hasGlob(path) && (await $.fs.exists(`${path}/.git`).catch(() => false))) {
+        repos.push(path)
+        return
+      }
+      const { cwd: at, spec } = locate(path)
+      const status = await git($, at, ['status', '--porcelain', '--', spec])
+      if (status !== undefined) statuses.push(status)
+      else if (!hasGlob(path)) repos.push(...(await reposUnder($, path)))
+    }),
+  )
+  return [...wholeRepos(risk.label, repos), ...deleted(risk.label, statuses)]
+}
+
+// Asks only when something would be lost. Anything but "Run it" is a refusal,
+// a dismissed dialog and a run with nobody to ask (claude -p) included.
+async function lossDeny($: EngineInterface, command: string): Promise<string | undefined> {
+  const found = risks(command).slice(0, MAX_RISKS)
+  if (!found.length) return undefined
+  const cwd = await $.session.cwd()
+  const losses = (await Promise.all(found.map(risk => measure($, cwd, risk)))).flat()
+  if (!losses.length) return undefined
+  let answer = ''
+  try {
+    answer = await $.ui.ask(question(losses), { header: 'Data loss', options: [RUN, CANCEL] })
+  } catch {
+    // dismissed, or nobody to ask: treat as not approved
+  }
+  return answer === RUN ? undefined : refusal(losses, answer === CANCEL ? '' : answer)
+}
+
+// ── shell commands: every rule, cheapest first, the questions to the user last ─
 async function lockDeny($: EngineInterface, command: string): Promise<string | undefined> {
   const { cd, calls } = pmCalls(command)
   if (!calls.length) return undefined
@@ -200,7 +268,7 @@ async function shellDeny($: EngineInterface, command: string, syntax: Verdict): 
   const file = shellRead(command)
   if (file) return READ_DENY(file)
   if (envDump(command)) return 'guard: dumping every environment variable would print secrets. Read the one variable you need by name.'
-  return (await gitDeny($, command)) ?? (await lockDeny($, command)) ?? (await installDeny($, command))
+  return (await gitDeny($, command)) ?? (await lockDeny($, command)) ?? (await installDeny($, command)) ?? (await lossDeny($, command))
 }
 
 // After the command ran: redraw the line, and attach a syntax note for the model.
@@ -210,10 +278,11 @@ async function afterShell($: EngineInterface, command: string, syntax: Verdict, 
 }
 
 // If a guard throws or times out, the engine would skip it and run the call.
-// Fail closed for a command that names a secret or looks like an install, and
-// for a manifest edit; let the rest through.
-const isRisky = (command: string) => MENTIONS_SECRET.test(command) || LOOKS_LIKE_INSTALL.test(command)
-const FAILED = 'guard could not check this call, so it did not run. Run a narrower command, and ask the user before installing anything.'
+// Fail closed for a command that names a secret, looks like an install or looks
+// destructive, and for a manifest edit; let the rest through.
+const isRisky = (command: string) => MENTIONS_SECRET.test(command) || LOOKS_LIKE_INSTALL.test(command) || LOOKS_DESTRUCTIVE.test(command)
+const FAILED =
+  'guard could not check this call, so it did not run. Run a narrower command, and ask the user before installing or deleting anything.'
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
