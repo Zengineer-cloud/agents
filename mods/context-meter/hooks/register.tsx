@@ -340,7 +340,9 @@ export const register: Register = on => {
             )
           })}
         </Box>
-        <Box flexDirection="row" justifyContent="space-between" alignItems="center" gap={2}>
+        {/* The solid Handoff button is taller than a line of text: without a row of
+            space above, it rises into the figures and crowds the last limit. */}
+        <Box flexDirection="row" justifyContent="space-between" alignItems="center" gap={2} {...(isDumb && handoffButton ? { marginTop: 1 } : {})}>
           <Text>
             {glyph}
             {` ${zone.charAt(0).toUpperCase()}${zone.slice(1)}`}
