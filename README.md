@@ -102,8 +102,8 @@ check to `verify`, after a test command that writes LCOV:
 ```
 
 - Only functions with changed lines count, against the PR base in CI and
-  `origin/HEAD` locally, so old code never fails a new change. Test files are
-  skipped.
+  `origin/HEAD` locally, so old code never fails a new change. Test files and
+  the hooks in `.claude/` are skipped.
 - Options: `--max 30`, `--lcov <file>`, `--base <ref>`, `--exclude <regex>`
   (repeatable), and `--lizard "python -m lizard"` when lizard isn't on `PATH`.
 - Install lizard in the project's environment. Without it, the hook skips the

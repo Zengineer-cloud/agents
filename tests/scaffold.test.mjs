@@ -170,7 +170,10 @@ function crapRepo(t) {
   src[2] = "changed";
   writeFileSync(join(dir, "src", "calc.js"), src.join("\n") + "\n");
   writeFileSync(join(dir, "tests", "calc.test.js"), "a\nchanged\n");
+  mkdirSync(join(dir, ".claude", "hooks"), { recursive: true });
+  writeFileSync(join(dir, ".claude", "hooks", "tool.js"), "x\n");
   const csv = [
+    `1,40,9,0,1,"tool@1-1@.claude/hooks/tool.js",".claude/hooks/tool.js","tool","tool( )",1,1`,
     `9,8,50,1,10,"grow@1-10@src/calc.js","src/calc.js","grow","grow( n )",1,10`,
     `9,20,90,1,9,"shrink@12-20@src/calc.js","src/calc.js","shrink","shrink( n )",12,20`,
     `2,40,9,0,2,"suite@1-2@tests/calc.test.js","tests/calc.test.js","suite","suite( )",1,2`,
@@ -199,6 +202,7 @@ test("crap fails on a changed function that is complex and untested, and names o
   assert.match(out.stderr, /src\/calc\.js:1 grow {2}complexity 8 {2}coverage 0% \(lines\) {2}CRAP 72\.0/);
   assert.doesNotMatch(out.stderr, /shrink/, "an unchanged function is not scored");
   assert.doesNotMatch(out.stderr, /suite/, "a test file is not scored");
+  assert.doesNotMatch(out.stderr, /tool/, "the scaffold's own hooks are not scored");
 });
 
 test("crap passes when the changed function's lines are covered", (t) => {

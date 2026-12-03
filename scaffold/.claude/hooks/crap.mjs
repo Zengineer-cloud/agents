@@ -11,8 +11,9 @@
 //
 // Options: --lcov <file> (default coverage/lcov.info, lcov.info, coverage.lcov), --max <n>
 // (default 30), --base <ref> (default: the PR base in GitHub Actions, then
-// origin/HEAD, origin/main, main), --exclude <regex> (repeatable; test files are
-// already left out), --lizard "<command>" (default lizard; e.g. "python -m lizard").
+// origin/HEAD, origin/main, main), --exclude <regex> (repeatable; test files and
+// .claude/ are already left out), --lizard "<command>" (default lizard; e.g.
+// "python -m lizard").
 //
 // Exit 0 = every changed function is at or under --max. Exit 1 = one is over, or
 // there is no LCOV file. Exit 127 = lizard isn't installed: checks.mjs skips the
@@ -31,7 +32,8 @@ for (let i = 2; i < process.argv.length; i += 2) {
 }
 const max = Number(opts.max);
 const TESTS = /(^|\/)(tests?|__tests__|spec)\/|[._-](test|spec)\.[^/]+$|(^|\/)test_[^/]+$|Tests?\.[^/.]+$/;
-const excludes = [TESTS, ...opts.exclude.map((p) => new RegExp(p))];
+// .claude/ holds these hooks: the PR that adds the scaffold must not fail on them.
+const excludes = [TESTS, /^\.claude\//, ...opts.exclude.map((p) => new RegExp(p))];
 
 function fail(msg, code = 1) {
   process.stderr.write(`${msg}\n`);
