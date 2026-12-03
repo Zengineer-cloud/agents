@@ -17,8 +17,10 @@ install, push or deploy.
 Steps:
 
 1. Read `requirements.md`, the **Test strategy** in `plan.md`, and `tasks.md`.
-2. Run every check AGENTS.md lists: format or lint, typecheck, tests, build.
-   Record each command and its result. A check you cannot run is "not run",
+2. Run every check AGENTS.md lists: format or lint, typecheck, tests, build,
+   and the `verify` commands in `.claude/hooks/checks.json`. When one of them
+   is `crap.mjs`, list each function it names with its score: each one fails
+   the verdict. Record each command and its result. A check you cannot run is "not run",
    with the reason. Never mark it passed. When the plan has a **Validation**
    list (medium and high risk), run each line the same way. A line that
    needs a person is `MANUAL`: list it for the user. It does not block the
