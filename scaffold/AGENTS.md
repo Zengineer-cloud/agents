@@ -50,6 +50,8 @@
   cover getters, constants, or what the compiler already guarantees.
 - A test that looks wrong is a question for the user. Don't edit, skip, or
   delete it to pass, and don't special-case its inputs in the code.
+- When the CRAP check names a function you changed, add tests that assert its
+  behavior, or split it. Tests that only run code to raise coverage don't count.
 
 ## Language notes
 
