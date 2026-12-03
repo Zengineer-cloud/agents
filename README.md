@@ -23,7 +23,8 @@ scaffold/                 ← copy this into your repo
     ├── settings.json     permission rules, sandbox, and hook wiring
     └── hooks/
         ├── checks.mjs    formatter after edits, tests per task and before Claude finishes, CI mode
-        └── checks.json   the commands it runs (empty until you fill it in)
+        ├── checks.json   the commands it runs (empty until you fill it in)
+        └── crap.mjs      optional: fails changed functions that are complex and untested
 providers.md              notes for Cursor / Copilot / Codex / Antigravity / Gemini CLI / Devin
 mods/                     user-level Claude Code mods (see mods/README.md)
 factory/                  plugin: spec → build → review → ship, with gates (see factory/README.md)
@@ -82,6 +83,35 @@ turns the hook off.
   next turn until the commands pass.
 - Commands run from the repo root. A command whose tool isn't installed is
   skipped. `CLAUDE_SKIP_CHECKS=1 claude` turns the hook off for a session.
+
+#### Optional: a CRAP gate on changed functions
+
+`crap.mjs` gives each function the branch changed a CRAP (Change Risk
+Anti-Patterns) score: complexity² × (1 − coverage)³ + complexity. A simple,
+tested function scores near its complexity. Complexity 10 with no tests scores
+110. Over 30 the check fails, and Claude has to add tests that assert the
+function's behavior or split it. Complexity 10 needs about 42% coverage to pass,
+and complexity 15 needs about 60%. Over 30, no coverage is enough.
+
+Complexity comes from [lizard](https://pypi.org/project/lizard/), which reads
+most languages. Coverage comes from the LCOV file your test run writes. Add the
+check to `verify`, after a test command that writes LCOV:
+
+```json
+"verify": ["pytest -q --cov --cov-report=lcov:coverage/lcov.info", "node .claude/hooks/crap.mjs"]
+```
+
+- Only functions with changed lines count, against the PR base in CI and
+  `origin/HEAD` locally, so old code never fails a new change. Test files and
+  the hooks in `.claude/` are skipped.
+- Options: `--max 30`, `--lcov <file>`, `--base <ref>`, `--exclude <regex>`
+  (repeatable), and `--lizard "python -m lizard"` when lizard isn't on `PATH`.
+- Install lizard in the project's environment. Without it, the hook skips the
+  check and CI fails it. The CI workflow fetches full history, so the check can
+  find the base.
+- A coverage run is slower than a plain test run, so keep it in `verify`, not
+  `task`. Coverage can be gamed with tests that assert nothing. The Tests rules
+  in `AGENTS.md` and the factory verifier look for those.
 
 ### 4. Allow your network hosts in the sandbox
 
@@ -146,7 +176,7 @@ settings at claude.ai/code and fill in three rows
 | Web allowlist | `allow` holds `WebFetch(domain:...)` rules for vendor documentation hosts. Claude reads those without asking. A fetch from any other host prompts, and so does a redirect to another host. Add the docs hosts for your stack, for example `docs.python.org` or `nodejs.org`. List hosts the vendor writes, not hosts anyone can post to (`docs.github.com`, not `github.com`). |
 | Built into Claude Code | Writes to `.claude/`, `.git/`, `.mcp.json`, and shell startup files are never auto-approved. `rm -rf` on the project, home, or root is always stopped. `settings.json` also disables bypass-permissions mode. |
 | OS sandbox | On macOS, Linux, and WSL2, shell commands and every process they start can't read the denied secret paths, write outside the project, or reach hosts you haven't allowed. |
-| Checks hook | Your formatter runs after each edit, task checks before a task closes, and verify commands before Claude finishes. Exit 2 sends Claude back to fix it. |
+| Checks hook | Your formatter runs after each edit, task checks before a task closes, and verify commands before Claude finishes. Exit 2 sends Claude back to fix it. The optional CRAP gate fails a changed function that is complex and untested. |
 | CI workflow | The same verify commands run on every pull request, whichever session opened it. |
 | `AGENTS.md` | Conventions and intent. It shapes what agents try; it enforces nothing. |
 

@@ -82,7 +82,9 @@ tests. Do not ask for more tests of cases that cannot happen.`,
     prompt: `Lens: simplicity and fit. Report code that duplicates an existing helper,
 breaks a rule in the Conventions or Language notes sections of AGENTS.md,
 ignores a convention of the surrounding code, handles a case that cannot
-happen, or leaves dead code, debug output or TODOs behind. Severity is at most
+happen, or leaves dead code, debug output or TODOs behind. Also report a
+changed function that branches a lot while its tests cover few of its paths
+(what a CRAP score measures), and suggest a split or the missing tests. Severity is at most
 "minor", except "major" for a silenced checker or a hidden failure, as
 Conventions defines them.`,
   },

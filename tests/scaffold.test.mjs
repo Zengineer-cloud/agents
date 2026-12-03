@@ -1,7 +1,7 @@
 // Run with: node --test "tests/*.test.mjs"
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -149,6 +149,91 @@ test("commands run in the git worktree Claude is working in", (t) => {
   s.edit();
   assert.match(s.run("verify", { cwd: wt }).stderr, /worktrees[\\/]wt/);
   assert.doesNotMatch(s.run("verify").stderr, /worktrees[\\/]wt/);
+});
+
+// ── crap.mjs ───────────────────────────────────────────────────────────────────
+// A git repo with src/calc.js: grow() on lines 1-10 (complexity 8) and shrink() on
+// lines 12-20 (complexity 20). The working tree edits line 3, inside grow() only.
+// A fake lizard prints fixed CSV, so the test needs no Python. Its path has no
+// spaces, because --lizard is split on whitespace.
+function crapRepo(t) {
+  const dir = mkdtempSync(join(tmpdir(), "crap-"));
+  const git = (...args) => spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args], { cwd: dir });
+  if (git("init", "-q").status !== 0) return t.skip("git not available");
+  mkdirSync(join(dir, "src"));
+  mkdirSync(join(dir, "tests"));
+  const src = Array.from({ length: 20 }, (_, i) => `line ${i + 1}`);
+  writeFileSync(join(dir, "src", "calc.js"), src.join("\n") + "\n");
+  writeFileSync(join(dir, "tests", "calc.test.js"), "a\nb\n");
+  git("add", ".");
+  git("commit", "-q", "-m", "base");
+  src[2] = "changed";
+  writeFileSync(join(dir, "src", "calc.js"), src.join("\n") + "\n");
+  writeFileSync(join(dir, "tests", "calc.test.js"), "a\nchanged\n");
+  mkdirSync(join(dir, ".claude", "hooks"), { recursive: true });
+  writeFileSync(join(dir, ".claude", "hooks", "tool.js"), "x\n");
+  const csv = [
+    `1,40,9,0,1,"tool@1-1@.claude/hooks/tool.js",".claude/hooks/tool.js","tool","tool( )",1,1`,
+    `9,8,50,1,10,"grow@1-10@src/calc.js","src/calc.js","grow","grow( n )",1,10`,
+    `9,20,90,1,9,"shrink@12-20@src/calc.js","src/calc.js","shrink","shrink( n )",12,20`,
+    `2,40,9,0,2,"suite@1-2@tests/calc.test.js","tests/calc.test.js","suite","suite( )",1,2`,
+  ].join("\n");
+  const tool = mkdtempSync(join(tmpdir(), "crap-tool-"));
+  writeFileSync(join(tool, "lizard.csv"), csv + "\n");
+  const fake = join(tool, "fake-lizard.mjs");
+  writeFileSync(fake, `import { readFileSync } from "node:fs";\nprocess.stdout.write(readFileSync(${JSON.stringify(join(tool, "lizard.csv"))}, "utf8"));\n`);
+  const lcov = (hits) =>
+    writeFileSync(join(tool, "lcov.info"), `SF:${join(dir, "src", "calc.js")}\n${Array.from({ length: 20 }, (_, i) => `DA:${i + 1},${hits(i + 1)}`).join("\n")}\nend_of_record\n`);
+  const run = (...args) =>
+    spawnSync("node", [join(scaffold, ".claude/hooks/crap.mjs"), "--base", "HEAD", "--lcov", join(tool, "lcov.info"), "--lizard", `node ${fake}`, ...args], {
+      cwd: dir,
+      encoding: "utf8",
+      env: { ...process.env, GITHUB_BASE_REF: "" },
+    });
+  return { dir, tool, lcov, run };
+}
+
+test("crap fails on a changed function that is complex and untested, and names only it", (t) => {
+  const r = crapRepo(t);
+  if (!r) return;
+  r.lcov(() => 0);
+  const out = r.run();
+  assert.equal(out.status, 1, out.stderr);
+  assert.match(out.stderr, /src\/calc\.js:1 grow {2}complexity 8 {2}coverage 0% \(lines\) {2}CRAP 72\.0/);
+  assert.doesNotMatch(out.stderr, /shrink/, "an unchanged function is not scored");
+  assert.doesNotMatch(out.stderr, /suite/, "a test file is not scored");
+  assert.doesNotMatch(out.stderr, /tool/, "the scaffold's own hooks are not scored");
+});
+
+test("crap passes when the changed function's lines are covered", (t) => {
+  const r = crapRepo(t);
+  if (!r) return;
+  r.lcov((line) => (line <= 10 ? 3 : 0));
+  const out = r.run();
+  assert.equal(out.status, 0, out.stderr);
+});
+
+test("crap uses branch coverage when LCOV has it, and honors --max", (t) => {
+  const r = crapRepo(t);
+  if (!r) return;
+  // A relative SF path resolves from the repo root.
+  writeFileSync(join(r.tool, "lcov.info"), "SF:src/calc.js\nDA:3,1\nBRDA:3,0,0,1\nBRDA:3,0,1,-\nend_of_record\n");
+  const half = r.run("--max", "10");
+  assert.equal(half.status, 1);
+  assert.match(half.stderr, /CRAP over 10/);
+  assert.match(half.stderr, /coverage 50% \(branches\) {2}CRAP 16\.0/);
+  assert.equal(r.run("--max", "16").status, 0);
+});
+
+test("crap reports a missing lizard as exit 127 and a missing LCOV file as a failure", (t) => {
+  const r = crapRepo(t);
+  if (!r) return;
+  const noLcov = r.run();
+  assert.equal(noLcov.status, 1);
+  assert.match(noLcov.stderr, /no LCOV file/);
+  const noLizard = spawnSync("node", [join(scaffold, ".claude/hooks/crap.mjs"), "--base", "HEAD", "--lizard", "definitely-not-installed-xyz"], { cwd: r.dir, encoding: "utf8" });
+  assert.equal(noLizard.status, 127);
+  assert.match(noLizard.stderr, /pypi\.org\/project\/lizard/);
 });
 
 // ── scaffold files ─────────────────────────────────────────────────────────────
