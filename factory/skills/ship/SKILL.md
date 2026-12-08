@@ -20,7 +20,7 @@ A person decides the merge and approves production.
    the PR with `gh pr create`. The PR body holds:
    - one-paragraph summary and a link to `specs/<slug>/requirements.md`;
    - the AC list as a checklist, each with its test name;
-   - the verifier verdict and the review result (confirmed, fixed, refuted);
+   - the verifier verdict and the review result (confirmed, fixed, refuted, not settled);
    - risks and rollback, copied from plan.md;
    - follow the repo's commit and PR rules (no co-author trailers here).
    Record `pr:` in status.md.

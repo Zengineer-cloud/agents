@@ -23,9 +23,9 @@ noise from findings that do not hold up.
 3. **Run the review.** Use the plugin's workflow when the Workflow tool is
    available (this skill authorizes that one run). It runs five read-only
    lenses (spec, correctness, security, tests, simplicity), then one skeptic
-   per finding. A skeptic may run one test or a temp script to settle its
-   finding, and writes nothing in the repo. Tell the user it uses 5 + N
-   agents, N being the number of distinct findings.
+   per location that has a finding. A skeptic may run a test or a temp script
+   to settle a finding, and writes nothing in the repo. Tell the user it uses
+   5 + N agents, N being the number of distinct locations.
 
    ```
    Workflow({ name: "factory:factory-review",
@@ -36,10 +36,13 @@ noise from findings that do not hold up.
    `scriptPath: "${CLAUDE_PLUGIN_ROOT}/workflows/review.js"` instead.
    Without the Workflow tool, run `/code-review high` and `/security-review`,
    then dispatch the `factory:verifier` agent for the spec and test lenses.
-4. **Report coverage.** List any `deadLenses` as "not reviewed" and any
-   `unverified` findings as "not judged". Never call a review clean when a
-   lens did not run. Show each verdict's `proven` level (ran, traced, argued).
-   Before you fix or drop a blocker or major finding that is only `argued`,
+4. **Report coverage.** List any `deadLenses` as "not reviewed", any
+   `unverified` findings as "not judged", any `inconclusive` findings as
+   "not settled" with what the skeptic says it needs, and any `dropped`
+   findings as "over the minor cap". Never call a review clean when a lens
+   did not run, or a blocker or major finding is not judged or not settled.
+   Show each verdict's `proven` level (ran, traced, argued). Before you fix or
+   drop a blocker or major finding that is only `argued` or is `inconclusive`,
    run its failing case yourself, or tell the user it is unproven.
 5. **Fix.** Fix every confirmed blocker and major finding, one commit each,
    with the finding in the message. Ask the user before fixing a finding that
