@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: review-finds-seeded-defects
+description: /factory:review confirms four seeded defects on a small branch and does not confirm two baits.
+tags: [review]
+context:
+  scaffold_script: fixture.sh
