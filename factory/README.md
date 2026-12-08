@@ -42,9 +42,9 @@ Every stage reads and writes `specs/<slug>/` in the target repo:
 | `spec-critic` | agent | read-only check of a spec for untestable, vague or missing parts |
 | `test-author` | agent | writes the failing acceptance tests from the ACs only |
 | `verifier` | agent | read-only: runs the checks, maps each AC to evidence, finds weakened tests |
-| `factory-review` | workflow | five read-only review lenses, then one skeptic per finding, which marks its verdict ran, traced or argued |
+| `factory-review` | workflow | five read-only review lenses, then one skeptic per location, which marks each finding confirmed, refuted or inconclusive, and its proof ran, traced or argued |
 | `test-lock` | hook | asks the user before an edit to a locked acceptance test (`specs/<slug>/tests.lock`) during build, review and ship |
-| `evals/` | plugin evals | cases that check the stage skills behave: quick fixes skip the factory, grill asks one question at a time, spec stops at the gate, build refuses an unapproved spec |
+| `evals/` | plugin evals | cases that check the stage skills behave: quick fixes skip the factory, grill asks one question at a time, spec stops at the gate, build refuses an unapproved spec, review confirms seeded defects and not the baits |
 
 ## Design choices
 

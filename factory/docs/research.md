@@ -59,7 +59,7 @@ median time to merge falling from 11.2 h to 3.1 h over 17,200 PRs.
 | Failure | Answer |
 | :- | :- |
 | Reward hacking: tests deleted, skipped, or rewritten to match code | tests first by another agent, lock hook, verifier integrity check, review test lens |
-| Self-evaluation bias | the builder never grades; skeptics default to "refuted" |
+| Self-evaluation bias | the builder never grades; skeptics try to refute each finding, and report what they cannot settle as inconclusive |
 | Premature "done" | done means verifier PASS with every AC mapped to a passing test |
 | Context rot | one feature per branch, files over memory, subagents for reading, context-meter handoff |
 | Spec drift | spec changes first; review spec lens checks the diff against the ACs |
